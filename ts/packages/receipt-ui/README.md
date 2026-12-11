@@ -8,11 +8,11 @@ receipt and the one public key you trust, and it verifies on mount and renders
 one of four clearly-distinct, fail-closed states:
 
 - **Verifying…** — the check is in flight (the initial, not-yet-trusted state).
-- **Verified** — the signature is valid *and* signed by the pinned key.
+- **Verified** — the signature is valid _and_ signed by the pinned key.
 - **Not verified — tampered or invalid signature** — the verifier rejected it.
 - **Not verified — untrusted signer** — the receipt's key is not the one you pinned.
 
-Only a resolved verify under the pinned key ever reads as *Verified*. Anything
+Only a resolved verify under the pinned key ever reads as _Verified_. Anything
 else — a rejection, an error, an unpinned key, or the moment before the check
 returns — reads as not-verified. Status is conveyed by icon **and** text (never
 color alone) inside an ARIA `role="status"` live region.
@@ -27,15 +27,15 @@ pnpm add @gainratio/receipt-ui @gainratio/avow react
 there is a single avow instance and a single `SignedReceipt` type across the app
 and this package.
 
-| receipt-ui | `@gainratio/avow` peer | Receipt format |
-| --- | --- | --- |
-| 0.3.x | `^0.5.2` | `avow.receipt/v1` (carries a `schema` field), and pre-schema receipts with avow `0.5.3`+ |
-| 0.1.x – 0.2.x | `^0.1.0` | pre-schema receipts (published from the old `hseshadr/assay` repo) |
+| receipt-ui    | `@gainratio/avow` peer | Receipt format                                                                           |
+| ------------- | ---------------------- | ---------------------------------------------------------------------------------------- |
+| 0.3.x         | `^0.5.2`               | `avow.receipt/v1` (carries a `schema` field), and pre-schema receipts with avow `0.5.3`+ |
+| 0.1.x – 0.2.x | `^0.1.0`               | pre-schema receipts (published from the old `hseshadr/assay` repo)                       |
 
 This package shows avow's verdict and never overrides it. A receipt with no `schema`
-(sealed by avow `0.4.x` or older) renders *Verified* with avow `0.5.3` or newer, and
-*Not verified* with avow `0.5.0`–`0.5.2`, which wrongly refused it. A receipt with any
-other `schema` value renders *Not verified*.
+(sealed by avow `0.4.x` or older) renders _Verified_ with avow `0.5.3` or newer, and
+_Not verified_ with avow `0.5.0`–`0.5.2`, which wrongly refused it. A receipt with any
+other `schema` value renders _Not verified_.
 
 ## Use
 
