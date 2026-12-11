@@ -7,7 +7,7 @@ released from `receipt-ui-vX.Y.Z` tags.
 ## [Unreleased]
 
 - Docs only, no code change: with `@gainratio/avow` `0.5.3`, receipts sealed by avow
-  `0.4.x` (no `schema` field) render *Verified* again. The `^0.5.2` peer range already
+  `0.4.x` (no `schema` field) render _Verified_ again. The `^0.5.2` peer range already
   accepts `0.5.3`, so no receipt-ui release is needed.
 
 ## [0.3.0]
@@ -21,13 +21,13 @@ released from `receipt-ui-vX.Y.Z` tags.
   `hseshadr/assay`, which dropped the package when it split from avow.
 - **Peer dependency is now `@gainratio/avow ^0.5.2`** (was `@edgeproc/avow ^0.1.0`). Receipts
   carry `schema: "avow.receipt/v1"`; a receipt without it renders as
-  *Not verified*, because avow 0.5 rejects it.
+  _Not verified_, because avow 0.5 rejects it.
 
 ### Fixed
 
 - **Signer pinning is case-insensitive, matching avow.** An uppercase pinned key
   and a lowercase embedded key are the same signer. 0.2.0 compared the strings
-  exactly and showed a genuine receipt as *untrusted signer*.
+  exactly and showed a genuine receipt as _untrusted signer_.
 
 ## [0.2.0] - 2026-07-25
 
