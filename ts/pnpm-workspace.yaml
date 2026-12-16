@@ -3,6 +3,8 @@ packages:
 minimumReleaseAgeExclude:
   - nanoid@3.3.18
 overrides:
+  # GHSA-rfgr-cjwv-66j6: semver ReDoS in range parsing (<7.8.6)
+  "semver@>=7 <8": ">=7.8.6 <8"
   nanoid@<3.3.18: ^3.3.18
   source-map-js@<1.2.2: ^1.2.2
   ws@<8.23.0: ^8.23.0
