@@ -7,12 +7,22 @@ All notable standalone Avow changes will be recorded here.
 ### Changed
 
 - **TypeScript development floor is Node 22.22.2.** `@gainratio/receipt-ui`'s jsdom
-  30.1.3 test dependency resolves undici 8.14.1 and requires Node 22.22.2 or newer, so the
-  documented floor, both `engines` fields, CI, and the release-candidate check now agree
-  on Node 22.22.2.
+  31.3.0 test dependency declares Node `^22.22.2 || ^24.15.0 || >=26.0.0` and resolves
+  undici 8.14.1, so the documented floor, both `engines` fields, CI, and the
+  release-candidate check now agree on Node 22.22.2.
 - **Removed the long-deprecated Python `avow.errors.ReplayMismatch` alias.** Its comment
   said it would be removed in 0.4.0; the alias pointed at `PayloadHashMismatch` and was
   unused. Use `avow.errors.PayloadHashMismatch` (code `avow.payload_hash_mismatch`).
+- **Dependency majors moved.** `canonicalize` 3.0.0 -> 5.1.0 (the shared RFC 8785
+  vectors still pass byte-for-byte), `@gainratio/receipt-ui`'s `jsdom` 30.1.3 -> 31.3.0,
+  Vitest and `@vitest/coverage-v8` 4.1.12 -> 5.1.2, and TypeScript 5.9.3 -> 7.1.2.
+  TypeScript 7 replaced the classic JavaScript compiler API, so the package-boundary
+  test now parses the flat re-export list directly instead of importing
+  `createSourceFile` and the `is*` guards.
+- **Python release benchmark budgets run in CI.** A new `benchmark` job runs
+  `uv run python -m benchmarks.release` on every push and pull request, enforcing the
+  same envelope and ledger latency and RSS budgets as the release candidate instead of
+  only at release time.
 
 ### Fixed
 

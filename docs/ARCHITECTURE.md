@@ -186,7 +186,8 @@ linked, and ends at an externally pinned head. See [operations](OPERATIONS.md).
 These claims are backed by `uv run poe gate` (lint, strict types, Grade A complexity, and
 the Python tests at 90% branch coverage or more), `pnpm --dir ts gate` (Biome, strict
 TypeScript, coverage, build, and benchmark), the shared Python/TypeScript vectors in
-`testdata/`, and the tamper and mutation jobs in CI.
+`testdata/`, and the Python release benchmark budgets, tamper checks, and mutation jobs
+in CI.
 
 ## What this does not prove
 

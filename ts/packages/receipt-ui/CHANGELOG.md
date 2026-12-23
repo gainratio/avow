@@ -6,10 +6,23 @@ released from `receipt-ui-vX.Y.Z` tags.
 
 ## [Unreleased]
 
-- No release needed: with `@gainratio/avow` `0.5.3`, receipts sealed by avow `0.4.x`
-  (no `schema` field) render _Verified_ again. Published `0.3.0` declares the peer
-  `@gainratio/avow ^0.5.2`, which already accepts `0.5.3`; the source manifest keeps
-  the same `^0.5.2` range so it matches the published tarball.
+### Changed
+
+- **Node floor is 22.22.2.** The package `engines.node` field and CI now require Node
+  22.22.2 or newer (was 22.13.0). The jsdom test dependency moved to 31.3.0, which
+  declares that floor and resolves undici 8.14.1.
+- **Test toolchain upgrades.** Vitest and `@vitest/coverage-v8` move to 5.1.2 and
+  TypeScript to 7.1.2 alongside jsdom 31.3.0.
+
+### Fixed
+
+- **Malformed receipts fail closed in the UI.** A null or structurally malformed
+  receipt no longer throws out of `ReceiptBadge`, `ReceiptPanel`, or
+  `useReceiptVerification`: the pin check now runs inside the guarded path, a receipt
+  without a string `public_key` renders as _Not verified_ instead of crashing, and
+  `ReceiptPanel` reads its display fields defensively and skips `renderPayload` when
+  the receipt has no payload. The still-working legacy-receipt path from avow `0.5.3`
+  is unchanged.
 
 ## [0.3.0]
 

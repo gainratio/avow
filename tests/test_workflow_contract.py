@@ -221,6 +221,7 @@ def test_should_generate_exact_commit_language_parity_and_example_evidence() -> 
     assert 'test "$(git rev-parse HEAD)" = "$GITHUB_SHA"' in commands
     assert "tests/test_vectors.py" in commands and "src/receipt.test.ts" in commands
     assert "tests/test_example.py" in commands and "tests/test_envelope.py" in commands
+    assert "uv run python -m benchmarks.release" in commands
     assert _mapping(_steps(_job(workflow, "typescript"))[1]["with"])["node-version"] == "22.22.2"
 
 

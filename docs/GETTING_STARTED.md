@@ -88,9 +88,10 @@ build, and the speed benchmark, in about 20 seconds.
 The Python check runs `ruff --fix` and `ruff format`, so it may rewrite files. CI fails
 if that leaves a diff, so commit what it changes.
 
-CI also runs jobs you rarely need locally: Python/TypeScript vector parity, tamper and
-mutation checks, the example against an installed wheel, and artifact builds. They are
-in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml).
+CI also runs jobs you rarely need locally: the Python release benchmark budgets,
+Python/TypeScript vector parity, tamper and mutation checks, the example against an
+installed wheel, and artifact builds. They are in
+[`.github/workflows/ci.yml`](../.github/workflows/ci.yml).
 
 ## 4. Map of the code
 
@@ -145,9 +146,9 @@ A typical small change: make canonical JSON reject a new kind of value, with a t
 - Branch from `main` with a short prefix: `fix/...`, `docs/...`, `feat/...`, or
   `release/...`.
 - Keep one change per pull request, with its tests in the same commit.
-- CI runs the Python check on 3.13, the TypeScript check on Node 22.22.2, vector parity,
-  tamper and mutation checks, the installed-wheel example, and artifact builds. All must
-  pass.
+- CI runs the Python check on 3.13, the TypeScript check on Node 22.22.2, the Python
+  release benchmark budgets, vector parity, tamper and mutation checks, the
+  installed-wheel example, and artifact builds. All must pass.
 - Reviewers look for: a test that fails without your change, no change to the receipt
   format unless it is versioned, stable error codes (callers depend on them), and docs
   that match what the code does.
