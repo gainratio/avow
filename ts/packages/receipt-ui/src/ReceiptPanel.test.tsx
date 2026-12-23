@@ -121,6 +121,40 @@ describe("ReceiptPanel injectable labels", () => {
   });
 });
 
+describe("ReceiptPanel fails closed on malformed receipts", () => {
+  it("renders NOT-verified and empty metadata for a null receipt", async () => {
+    render(
+      <ReceiptPanel
+        receipt={null as unknown as SignedReceipt<typeof payload>}
+        expectedPublicKey={signerKey}
+        renderPayload={() => <span>never shown</span>}
+      />,
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("status").getAttribute("data-status")).toBe(
+        "invalid",
+      ),
+    );
+    const text = panel().textContent ?? "";
+    expect(text).toMatch(/not verified/i);
+    expect(text).not.toContain("never shown");
+    expect(text).not.toContain("undefined");
+  });
+
+  it("renders safely when an envelope field is missing", async () => {
+    const malformed = {
+      ...valid,
+      public_key: undefined,
+    } as unknown as SignedReceipt<typeof payload>;
+    render(<ReceiptPanel receipt={malformed} expectedPublicKey={signerKey} />);
+    await waitFor(() =>
+      expect(screen.getByRole("status").getAttribute("data-status")).toBe(
+        "invalid",
+      ),
+    );
+  });
+});
+
 describe("ReceiptPanel verification verdict", () => {
   it("embeds the status pill and reaches VERIFIED with a resolving verify", async () => {
     render(

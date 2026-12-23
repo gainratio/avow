@@ -96,7 +96,7 @@ def _node_version(path: Path) -> tuple[int, ...]:
 
 def _node_environment() -> dict[str, str]:
     candidates = (Path.home() / ".nvm/versions/node").glob("v22.*/bin")
-    environments = tuple(path for path in candidates if _node_version(path) >= (22, 13, 0))
+    environments = tuple(path for path in candidates if _node_version(path) >= (22, 22, 2))
     if not environments:
         return dict(os.environ)
     selected = max(environments, key=_node_version)
@@ -159,7 +159,7 @@ def test_should_explain_prerequisites_and_checkout_command_selection() -> None:
     install = " ".join(_readme().partition("## Install")[2].partition("\n## ")[0].lower().split())
     guide = " ".join(_getting_started().lower().split())
     # When prerequisites and command resolution are read
-    assert all(term in install for term in ("python 3.12", "node.js 22.13"))
+    assert all(term in install for term in ("python 3.12", "node.js 22.22.2"))
     assert all(term in guide for term in ("bash", "python 3.12", "`uv`"))
     # Then the guide says this checkout wins over an unrelated installed command
     assert "before any installed `avow`" in guide

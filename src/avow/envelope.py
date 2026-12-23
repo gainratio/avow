@@ -73,8 +73,8 @@ class SignedReceipt[SubjectT: Subject](BaseModel):
     signature: str
 
     @model_validator(mode="before")
-    @classmethod
-    def require_supported_schema(cls, value: object) -> object:
+    @staticmethod
+    def require_supported_schema(value: object) -> object:
         """Accept v1 or an absent schema (legacy); reject any other present value."""
         if isinstance(value, Mapping) and "schema" in value and value["schema"] != RECEIPT_SCHEMA:
             raise ReceiptSchemaMismatch("receipt schema is missing or unsupported")

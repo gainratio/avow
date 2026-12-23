@@ -174,7 +174,7 @@ pip install "avow[cli]>=0.5.3"
 
 If you only want the Python library and not the command, `pip install avow` is enough.
 
-TypeScript, on Node.js 22.13 or newer:
+TypeScript, on Node.js 22.22.2 or newer:
 
 ```bash
 npm install @gainratio/avow
@@ -195,7 +195,7 @@ are yanked on PyPI, so pip skips them unless you pin one exactly; do not install
 
 ## Develop
 
-You need Python 3.12 or newer and [`uv`](https://docs.astral.sh/uv/); Node 22 and pnpm
+You need Python 3.12 or newer and [`uv`](https://docs.astral.sh/uv/); Node 22.22.2 and pnpm
 only for the TypeScript package.
 
 ```bash

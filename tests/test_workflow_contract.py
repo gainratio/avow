@@ -92,16 +92,16 @@ def _node_version(path: Path) -> tuple[int, ...]:
 
 def _node_environment() -> dict[str, str]:
     candidates = (Path.home() / ".nvm/versions/node").glob("v22.*/bin")
-    environments = tuple(path for path in candidates if _node_version(path) >= (22, 13, 0))
+    environments = tuple(path for path in candidates if _node_version(path) >= (22, 22, 2))
     if not environments:
         return dict(os.environ)
     selected = max(environments, key=_node_version)
     return dict(os.environ) | {"PATH": f"{selected}:{os.environ['PATH']}"}
 
 
-def _wrong_node_environment(tmp_path: Path) -> dict[str, str]:
+def _wrong_node_environment(tmp_path: Path, version: str = "v26.5.0") -> dict[str, str]:
     binary = tmp_path / "node"
-    binary.write_text('#!/bin/sh\necho "v26.5.0"\n', encoding="utf-8")
+    binary.write_text(f'#!/bin/sh\necho "{version}"\n', encoding="utf-8")
     binary.chmod(0o755)
     return dict(os.environ) | {"PATH": f"{tmp_path}:/usr/bin:/bin"}
 
@@ -221,7 +221,7 @@ def test_should_generate_exact_commit_language_parity_and_example_evidence() -> 
     assert 'test "$(git rev-parse HEAD)" = "$GITHUB_SHA"' in commands
     assert "tests/test_vectors.py" in commands and "src/receipt.test.ts" in commands
     assert "tests/test_example.py" in commands and "tests/test_envelope.py" in commands
-    assert _mapping(_steps(_job(workflow, "typescript"))[1]["with"])["node-version"] == "22"
+    assert _mapping(_steps(_job(workflow, "typescript"))[1]["with"])["node-version"] == "22.22.2"
 
 
 def test_should_provision_node_and_pnpm_for_the_cross_runtime_python_gate() -> None:
@@ -230,7 +230,7 @@ def test_should_provision_node_and_pnpm_for_the_cross_runtime_python_gate() -> N
     actions = {str(step.get("uses", "")).partition("@")[0]: step for step in steps}
     # Then the hosted job provides the exact cross-runtime tools those tests execute
     assert {"actions/setup-node", "pnpm/action-setup"} <= actions.keys()
-    assert _mapping(actions["actions/setup-node"]["with"])["node-version"] == "22"
+    assert _mapping(actions["actions/setup-node"]["with"])["node-version"] == "22.22.2"
     assert _mapping(actions["pnpm/action-setup"]["with"])["version"] == "11.5.0"
 
 
@@ -279,7 +279,26 @@ def test_should_explain_node_22_requirement_before_running_release_gate(tmp_path
     assert (result.returncode, result.stdout, result.stderr) == (
         1,
         "",
-        "release candidate requires Node 22; detected v26.5.0\n",
+        "release candidate requires Node 22.22.2 or newer; detected v26.5.0\n",
+    )
+
+
+def test_should_reject_a_node_22_patch_below_the_documented_floor(tmp_path: Path) -> None:
+    # Given a maintainer Node on the right major but below the jsdom floor
+    environment = _wrong_node_environment(tmp_path, version="v22.21.9")
+    # When the local release candidate starts
+    result = subprocess.run(
+        ["bash", "scripts/verify_release_candidate.sh"],
+        check=False,
+        capture_output=True,
+        text=True,
+        env=environment,
+    )
+    # Then it stops before installation with the same actionable message
+    assert (result.returncode, result.stdout, result.stderr) == (
+        1,
+        "",
+        "release candidate requires Node 22.22.2 or newer; detected v22.21.9\n",
     )
 
 

@@ -92,12 +92,6 @@ class KeyPermissionsInsecure(AvowError):
     code: ClassVar[str] = "avow.key_permissions_insecure"
 
 
-# Deprecated alias, kept for one minor so `except ReplayMismatch:` written against 0.2.x
-# keeps working. The `code` it carries is now `avow.payload_hash_mismatch`; a caller that
-# branches on the old string must be updated. Removed in 0.4.0.
-ReplayMismatch = PayloadHashMismatch
-
-
 class LedgerIntegrityError(AvowError):
     """A ledger entry's stored hash disagrees with its recomputed hash."""
 

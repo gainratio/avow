@@ -1,7 +1,7 @@
 # CLAUDE.md — Avow (`gainratio/avow`)
 
 - **Status**: Public library + CLI (`avow` `0.5.3` on PyPI, `@gainratio/avow` `0.5.3` and `@gainratio/receipt-ui` `0.3.0` on npm).
-- **Stack**: Python `>=3.12` (`pydantic`, `pynacl`, `rfc8785`, optional `typer` via `avow[cli]`), TypeScript ESM on Node `>=22.13` (`@noble/ed25519`, `canonicalize`), React `18 | 19` (`@gainratio/receipt-ui`).
+- **Stack**: Python `>=3.12` (`pydantic`, `pynacl`, `rfc8785`, optional `typer` via `avow[cli]`), TypeScript ESM on Node `>=22.22.2` (`@noble/ed25519`, `canonicalize`), React `18 | 19` (`@gainratio/receipt-ui`).
 - **Docs site**: `https://avow.gainratio.com/` (`gainratio/avow-docs`).
 
 ## Repository Layout

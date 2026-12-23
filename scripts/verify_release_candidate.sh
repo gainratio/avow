@@ -2,10 +2,11 @@
 set -euo pipefail
 
 detected_node="$(node --version 2>/dev/null || true)"
-node_major="${detected_node#v}"
-node_major="${node_major%%.*}"
-if [[ "${node_major}" != "22" ]]; then
-  printf 'release candidate requires Node 22; detected %s\n' "${detected_node:-unavailable}" >&2
+node_version="${detected_node#v}"
+if [[ ! "${node_version}" =~ ^22\.([0-9]+)\.([0-9]+)$ ]] || \
+  (( BASH_REMATCH[1] < 22 || (BASH_REMATCH[1] == 22 && BASH_REMATCH[2] < 2) )); then
+  printf 'release candidate requires Node 22.22.2 or newer; detected %s\n' \
+    "${detected_node:-unavailable}" >&2
   exit 1
 fi
 uv sync --frozen --all-groups

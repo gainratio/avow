@@ -13,9 +13,11 @@ one of four clearly-distinct, fail-closed states:
 - **Not verified — untrusted signer** — the receipt's key is not the one you pinned.
 
 Only a resolved verify under the pinned key ever reads as _Verified_. Anything
-else — a rejection, an error, an unpinned key, or the moment before the check
-returns — reads as not-verified. Status is conveyed by icon **and** text (never
-color alone) inside an ARIA `role="status"` live region.
+else — a rejection, an error, an unpinned key, the moment before the check
+returns, or a malformed receipt (null, not an object, or a non-string envelope
+field) — reads as not-verified and never throws out of the component. Status is
+conveyed by icon **and** text (never color alone) inside an ARIA `role="status"`
+live region.
 
 ## Install
 

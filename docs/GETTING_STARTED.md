@@ -10,7 +10,7 @@ here was run from a fresh clone; the times are from an Apple Silicon laptop.
 | Python | 3.12 or newer (CI uses 3.13) | `uv` installs it for you |
 | [`uv`](https://docs.astral.sh/uv/) | any recent | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
 | Bash | any | ships with macOS and Linux |
-| Node.js | 22.x (22.13 or newer), only for the TypeScript package | `nvm install 22` |
+| Node.js | 22.x (22.22.2 or newer), only for the TypeScript package | `nvm install 22` |
 | pnpm | 11.5.0, only for the TypeScript package | `corepack enable` (it reads `ts/package.json`) |
 
 The Python side needs only Bash, Python 3.12 or newer, and `uv`. You need Node and pnpm
@@ -18,9 +18,9 @@ only if you touch `ts/` or run the release checks.
 
 Traps we hit on a real machine:
 
-- **Wrong Node major.** The TypeScript checks and the release scripts expect Node 22. On
-  Node 24 or 26 they can fail in confusing ways. Run `node --version` first, and
-  `nvm use 22` if needed.
+- **Wrong Node major or patch.** The TypeScript checks and the release scripts expect
+  Node 22.22.2 or newer on the Node 22 line. On Node 24 or 26 they can fail in confusing
+  ways. Run `node --version` first, and `nvm use 22` if needed.
 - **A broken Corepack cache.** If pnpm fails with
   `Cannot find module '.../corepack/v1/pnpm/12.5.1/bin/pnpm.cjs'`, Corepack's download
   cache is half-written. Point it at a fresh folder and retry:
@@ -145,7 +145,7 @@ A typical small change: make canonical JSON reject a new kind of value, with a t
 - Branch from `main` with a short prefix: `fix/...`, `docs/...`, `feat/...`, or
   `release/...`.
 - Keep one change per pull request, with its tests in the same commit.
-- CI runs the Python check on 3.13, the TypeScript check on Node 22, vector parity,
+- CI runs the Python check on 3.13, the TypeScript check on Node 22.22.2, vector parity,
   tamper and mutation checks, the installed-wheel example, and artifact builds. All must
   pass.
 - Reviewers look for: a test that fails without your change, no change to the receipt
@@ -155,7 +155,7 @@ A typical small change: make canonical JSON reject a new kind of value, with a t
 
 ## Maintainer release check
 
-Only maintainers cutting a release need this. It additionally needs Node 22, Corepack,
+Only maintainers cutting a release need this. It additionally needs Node 22.22.2, Corepack,
 pnpm 11.5.0, actionlint, gitleaks, and ShellCheck. Corepack selects the pinned pnpm
 version from `ts/package.json`.
 
@@ -165,6 +165,6 @@ pnpm --version
 uv run poe release-candidate
 ```
 
-The check rejects any active Node major other than 22 before installing dependencies.
+The check rejects a Node older than 22.22.2 or a different major before installing dependencies.
 Pushing the exact tag `v0.5.3` is what publishes; nothing in this guide publishes, tags,
 or changes a registry release.

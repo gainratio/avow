@@ -20,12 +20,7 @@ import { CanonicalizationFailed } from "./errors.js";
  * typed model — it is the serialization I/O boundary.
  */
 export type JsonValue =
-  | string
-  | number
-  | boolean
-  | null
-  | JsonValue[]
-  | { [key: string]: JsonValue };
+  string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 
 function invalidJson(cause?: unknown): CanonicalizationFailed {
   return new CanonicalizationFailed(

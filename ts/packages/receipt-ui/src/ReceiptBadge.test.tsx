@@ -117,6 +117,32 @@ describe("ReceiptBadge fails closed and trusts the injected verify", () => {
   });
 });
 
+describe("ReceiptBadge fails closed on malformed receipts", () => {
+  it("shows NOT-verified for a null receipt instead of throwing", async () => {
+    render(
+      <ReceiptBadge
+        receipt={null as unknown as SignedReceipt<typeof payload>}
+        expectedPublicKey={signerKey}
+      />,
+    );
+    await waitFor(() =>
+      expect(status().getAttribute("data-status")).toBe("invalid"),
+    );
+    expect(status().textContent).toMatch(/not verified/i);
+  });
+
+  it("shows NOT-verified when the embedded key is not a string", async () => {
+    const malformed = {
+      ...valid,
+      public_key: undefined,
+    } as unknown as SignedReceipt<typeof payload>;
+    render(<ReceiptBadge receipt={malformed} expectedPublicKey={signerKey} />);
+    await waitFor(() =>
+      expect(status().getAttribute("data-status")).toBe("invalid"),
+    );
+  });
+});
+
 describe("ReceiptBadge injectable labels", () => {
   it("forwards labels to the pill: injected verified text renders", async () => {
     render(

@@ -21,6 +21,7 @@ import {
   snapshotJsonValue,
 } from "./canonical.js";
 import {
+  AvowError,
   PayloadHashMismatch,
   ReceiptSchemaMismatch,
   SignatureBytesInvalid,
@@ -87,6 +88,24 @@ async function checkSignatureBytes(
 }
 
 /**
+ * Require the envelope shape before any field is read. A caller can hand the
+ * verifier a JSON value parsed from an untrusted source, so a null, a non-object,
+ * or an object whose envelope fields are not strings must fail with a coded
+ * `AvowError` — never with an accidental `TypeError` from property access.
+ */
+function requireReceiptShape(receipt: unknown): void {
+  if (typeof receipt !== "object" || receipt === null) {
+    throw new AvowError("receipt must be a signed receipt object");
+  }
+  const candidate = receipt as Record<string, unknown>;
+  for (const field of ["payload_hash", "public_key", "signature"] as const) {
+    if (typeof candidate[field] !== "string") {
+      throw new AvowError(`receipt.${field} must be a string`);
+    }
+  }
+}
+
+/**
  * Accept the v1 label or no `schema` key at all (the avow <= 0.4.x form).
  * A key that is present with any other value, `undefined` included, is refused.
  */
@@ -115,6 +134,8 @@ function signedMessage(snapshot: JsonValue): Uint8Array {
  * `PayloadHashMismatch` (content hash disagrees), `SignerMismatch` (embedded key
  * is not the pinned signer), or `SignatureBytesInvalid` (the signature does not
  * verify). The latter two both extend the published `SignatureInvalid` base.
+ * A null or structurally malformed receipt (not an object, or an envelope field
+ * that is not a string) raises the base `AvowError` with code `avow.error`.
  *
  * Proves **who signed it** and **that it is unmodified**. Does NOT prove
  * *freshness* — that this is the first time the receipt has been presented, or
@@ -135,6 +156,7 @@ export async function verifySignature<S extends JsonValue>(
   receipt: SignedReceipt<S>,
   expectedPublicKey: string,
 ): Promise<void> {
+  requireReceiptShape(receipt);
   requireAcceptedSchema(receipt);
   const snapshot = snapshotJsonValue(receipt.payload);
   if ((await contentHash(snapshot)) !== receipt.payload_hash) {
