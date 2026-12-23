@@ -31,7 +31,8 @@ and this package.
 
 | receipt-ui    | `@gainratio/avow` peer | Receipt format                                                                           |
 | ------------- | ---------------------- | ---------------------------------------------------------------------------------------- |
-| 0.3.x         | `^0.5.2`               | `avow.receipt/v1` (carries a `schema` field), and pre-schema receipts with avow `0.5.3`+ |
+| 0.3.1         | `^0.6.0`               | `avow.receipt/v1` (carries a `schema` field), and pre-schema receipts with avow `0.5.3`+ |
+| 0.3.0         | `^0.5.2`               | `avow.receipt/v1` (carries a `schema` field), and pre-schema receipts with avow `0.5.3`+ |
 | 0.1.x – 0.2.x | `^0.1.0`               | pre-schema receipts (published from the old `hseshadr/assay` repo)                       |
 
 This package shows avow's verdict and never overrides it. A receipt with no `schema`

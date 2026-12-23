@@ -87,11 +87,11 @@ def test_should_publish_the_reviewed_tarball_with_provenance() -> None:
     assert "npm publish ./release/*.tgz --access public --provenance" in command
 
 
-def test_should_declare_avow_0_5_as_peer_and_this_repository_as_source() -> None:
+def test_should_declare_avow_0_6_as_peer_and_this_repository_as_source() -> None:
     # Given the receipt-ui manifest that npm will serve
     package = _mapping(json.loads(_PACKAGE.read_text(encoding="utf-8")))
-    # Then it targets the published 0.3.0 peer range and points provenance at gainratio/avow
-    assert _mapping(package["peerDependencies"])["@gainratio/avow"] == "^0.5.2"
+    # Then it targets the published 0.3.1 peer range and points provenance at gainratio/avow
+    assert _mapping(package["peerDependencies"])["@gainratio/avow"] == "^0.6.0"
     assert _mapping(package["repository"]) == {
         "type": "git",
         "url": "git+https://github.com/gainratio/avow.git",

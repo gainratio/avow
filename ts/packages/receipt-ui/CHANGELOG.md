@@ -6,8 +6,13 @@ released from `receipt-ui-vX.Y.Z` tags.
 
 ## [Unreleased]
 
+## [0.3.1]
+
 ### Changed
 
+- **Peer dependency is now `@gainratio/avow ^0.6.0`** (was `^0.5.2`). The 0.3.1 tarball
+  accepts the 0.6.0 receipt contract; legacy receipts sealed by avow `0.4.x` still render
+  _Verified_ with avow `0.5.3` or newer.
 - **Node floor is 22.22.2.** The package `engines.node` field and CI now require Node
   22.22.2 or newer (was 22.13.0). The jsdom test dependency moved to 31.3.0, which
   declares that floor and resolves undici 8.14.1.

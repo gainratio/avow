@@ -4,6 +4,12 @@ All notable standalone Avow changes will be recorded here.
 
 ## [Unreleased]
 
+## [0.6.0]
+
+This is a minor release under pre-1.0 SemVer: removing a public export and raising the
+runtime and test toolchain majors are breaking for consumers, so the version moves from
+`0.5.3` to `0.6.0`.
+
 ### Changed
 
 - **TypeScript development floor is Node 22.22.2.** `@gainratio/receipt-ui`'s jsdom

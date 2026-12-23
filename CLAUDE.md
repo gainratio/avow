@@ -1,6 +1,6 @@
 # CLAUDE.md — Avow (`gainratio/avow`)
 
-- **Status**: Public library + CLI (`avow` `0.5.3` on PyPI, `@gainratio/avow` `0.5.3` and `@gainratio/receipt-ui` `0.3.0` on npm).
+- **Status**: Public library + CLI (`avow` `0.6.0` on PyPI, `@gainratio/avow` `0.6.0` and `@gainratio/receipt-ui` `0.3.1` on npm).
 - **Stack**: Python `>=3.12` (`pydantic`, `pynacl`, `rfc8785`, optional `typer` via `avow[cli]`), TypeScript ESM on Node `>=22.22.2` (`@noble/ed25519`, `canonicalize`), React `18 | 19` (`@gainratio/receipt-ui`).
 - **Docs site**: `https://avow.gainratio.com/` (`gainratio/avow-docs`).
 
@@ -22,7 +22,7 @@
 
 ## Scarred Quality Gates
 
-- `tests/test_readme_contract.py` & `tests/test_docs_contract.py` — Enforce the plain-English cold-reader opening, fixed `##` section order, zero banned internal jargon, live execution of `README.md` CLI and socket-disabled Python snippets, version parity (`0.5.3`), and valid relative links.
+- `tests/test_readme_contract.py` & `tests/test_docs_contract.py` — Enforce the plain-English cold-reader opening, fixed `##` section order, zero banned internal jargon, live execution of `README.md` CLI and socket-disabled Python snippets, version parity (`0.6.0`), and valid relative links.
 - `tests/test_packaging.py` & `tests/test_workflow_contract.py` — Enforce wheel/sdist top-level isolation (`frozenset({"avow"})`), sdist size `< 1 MB` and allowed root entries, co-install safety beside `assay-engine`, and checksum-pinned `gitleaks` rules.
 - Complexity & coverage floors — `ruff` (`C901 <= 5`), `xenon --max-absolute A --max-modules A --max-average A`, `mypy --strict`, Python branch coverage `>= 90%`, and TypeScript Biome + `tsc --noEmit` + Vitest coverage + benchmark gate.
 

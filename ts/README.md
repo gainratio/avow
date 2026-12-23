@@ -5,10 +5,12 @@
 Avow creates signed, tamper-evident records. Give it any JSON evidence; it
 returns a receipt that another machine can verify offline.
 
-This is the `0.5.3` release of `@gainratio/avow`. It verifies receipts sealed by
-`@edgeproc/avow` `0.4.x` and older again, which `0.5.0`–`0.5.2` wrongly refused. `0.5.2`
-was the first under the `@gainratio` scope; `@edgeproc/avow` `0.5.1` and older stay
-installable but are deprecated. `0.5.0` was the first built from this repository.
+This is the `0.6.0` release of `@gainratio/avow`. It still verifies receipts sealed by
+`@edgeproc/avow` `0.4.x` and older, which `0.5.0`–`0.5.2` wrongly refused; `0.6.0` also
+fails closed and coded on malformed envelopes, moves the runtime dependency `canonicalize`
+to 5.1.0, and raises the Node floor to 22.22.2. `0.5.2` was the first under the
+`@gainratio` scope; `@edgeproc/avow` `0.5.1` and older stay installable but are
+deprecated. `0.5.0` was the first built from this repository.
 
 ## Usage
 
