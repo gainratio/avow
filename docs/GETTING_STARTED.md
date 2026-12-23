@@ -167,5 +167,5 @@ uv run poe release-candidate
 ```
 
 The check rejects a Node older than 22.22.2 or a different major before installing dependencies.
-Pushing the exact tag `v0.5.3` is what publishes; nothing in this guide publishes, tags,
+Pushing the exact tag `v0.6.0` is what publishes; nothing in this guide publishes, tags,
 or changes a registry release.

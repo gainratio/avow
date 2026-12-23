@@ -2,7 +2,7 @@
 
 Avow signs a JSON record into a receipt, a file anyone can check offline to confirm the record is unchanged and who signed it.
 
-**Try it: `pip install "avow[cli]>=0.5.3"`, then run the four commands under [Try it](#try-it).**
+**Try it: `pip install "avow[cli]>=0.6.0"`, then run the four commands under [Try it](#try-it).**
 
 **Docs:** [avow.gainratio.com](https://avow.gainratio.com/) · [Getting started](https://avow.gainratio.com/docs/) · [Examples](https://avow.gainratio.com/examples/)
 
@@ -32,7 +32,7 @@ You need Python 3.12 or newer.
 1. Install Avow with its command (the `cli` extra):
 
 ```bash
-pip install "avow[cli]>=0.5.3"
+pip install "avow[cli]>=0.6.0"
 ```
 
 2. Make a key pair, write a record, sign it, and check it. Run these in an empty folder:
@@ -169,7 +169,7 @@ A longer comparison is in [Architecture](docs/ARCHITECTURE.md#compared-with-othe
 Python 3.12 or newer. This gives you the library and the `avow` command:
 
 ```bash
-pip install "avow[cli]>=0.5.3"
+pip install "avow[cli]>=0.6.0"
 ```
 
 If you only want the Python library and not the command, `pip install avow` is enough.
@@ -187,6 +187,9 @@ npm install @gainratio/avow
 Python package is unchanged apart from the version number.
 `0.5.3` fixes a break from `0.5.0`: receipts sealed by `0.4.x` and older, which have no
 `schema` field, verify again in Python and TypeScript.
+`0.6.0` removes the deprecated Python `avow.errors.ReplayMismatch` alias, fails closed on
+malformed TypeScript receipts, raises the TypeScript Node floor to 22.22.2, and moves the
+`canonicalize`, Vitest, TypeScript, and jsdom dependencies to their next majors.
 Python releases `0.1.0` through `0.4.1` came from an older repository and also installed
 stray `assay/` and `writ/` packages that overwrote another project's files. Those releases
 are yanked on PyPI, so pip skips them unless you pin one exactly; do not install them. If one of them broke `assay-engine`, run
