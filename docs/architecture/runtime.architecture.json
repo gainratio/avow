@@ -7,7 +7,7 @@
     "quality_profile": "showcase",
     "repository": {
       "url": "https://github.com/gainratio/avow",
-      "revision": "9a2bb79756ad466952ac229b1715edf4ceaa4005"
+      "revision": "3a76910f8e8f5eab8a71d1ce649975ab50bc00d2"
     },
     "viewBox": [1360, 700],
     "views": [
@@ -40,7 +40,7 @@
       "pos": [30, 300],
       "size": [150, 76],
       "sources": [
-        {"path": "README.md", "line": 66, "end_line": 75, "label": "Evidence loop"}
+        {"path": "docs/ARCHITECTURE.md", "line": 146, "end_line": 174, "label": "Evidence loop"}
       ]
     },
     {
@@ -52,7 +52,7 @@
       "pos": [30, 80],
       "size": [170, 78],
       "sources": [
-        {"path": "README.md", "line": 48, "end_line": 64, "label": "Artifact boundaries"},
+        {"path": "docs/ARCHITECTURE.md", "line": 51, "end_line": 64, "label": "Artifact boundaries"},
         {"path": "src/avow/cli.py", "line": 60, "end_line": 91, "label": "CLI boundary"},
         {"path": "ts/src/index.ts", "line": 1, "end_line": 19, "label": "TypeScript exports"}
       ]
@@ -78,8 +78,8 @@
       "pos": [560, 300],
       "size": [170, 80],
       "sources": [
-        {"path": "src/avow/envelope.py", "line": 107, "end_line": 139, "label": "Seal snapshot"},
-        {"path": "ts/src/receipt.ts", "line": 43, "end_line": 58, "label": "TypeScript signer"}
+        {"path": "src/avow/envelope.py", "line": 117, "end_line": 145, "label": "Seal snapshot"},
+        {"path": "ts/src/receipt.ts", "line": 51, "end_line": 66, "label": "TypeScript signer"}
       ]
     },
     {
@@ -91,8 +91,8 @@
       "pos": [560, 80],
       "size": [170, 78],
       "sources": [
-        {"path": "src/avow/keys.py", "line": 17, "end_line": 45, "label": "Key custody"},
-        {"path": "src/avow/keys.py", "line": 102, "end_line": 123, "label": "No-overwrite pair"}
+        {"path": "src/avow/keys.py", "line": 18, "end_line": 50, "label": "Key custody"},
+        {"path": "src/avow/keys.py", "line": 115, "end_line": 131, "label": "No-overwrite pair"}
       ]
     },
     {
@@ -104,8 +104,8 @@
       "pos": [840, 300],
       "size": [170, 80],
       "sources": [
-        {"path": "src/avow/envelope.py", "line": 42, "end_line": 64, "label": "Receipt envelope"},
-        {"path": "ts/src/receipt.ts", "line": 31, "end_line": 41, "label": "Portable envelope"}
+        {"path": "src/avow/envelope.py", "line": 56, "end_line": 90, "label": "Receipt envelope"},
+        {"path": "ts/src/receipt.ts", "line": 35, "end_line": 49, "label": "Portable envelope"}
       ]
     },
     {
@@ -117,9 +117,9 @@
       "pos": [1120, 300],
       "size": [180, 80],
       "sources": [
-        {"path": "src/avow/envelope.py", "line": 142, "end_line": 180, "label": "Verification order"},
+        {"path": "src/avow/envelope.py", "line": 207, "end_line": 217, "label": "Verification order"},
         {"path": "src/avow/verify.py", "line": 14, "end_line": 24, "label": "Offline API"},
-        {"path": "ts/src/receipt.ts", "line": 104, "end_line": 130, "label": "TypeScript verifier"}
+        {"path": "ts/src/receipt.ts", "line": 130, "end_line": 180, "label": "TypeScript verifier"}
       ]
     },
     {
@@ -131,9 +131,9 @@
       "pos": [840, 510],
       "size": [180, 80],
       "sources": [
-        {"path": "src/avow/ledger.py", "line": 102, "end_line": 133, "label": "Linked entry"},
-        {"path": "src/avow/ledger.py", "line": 265, "end_line": 275, "label": "Bounded append"},
-        {"path": "src/avow/ledger.py", "line": 398, "end_line": 427, "label": "Pinned verification"}
+        {"path": "src/avow/ledger.py", "line": 107, "end_line": 138, "label": "Linked entry"},
+        {"path": "src/avow/ledger.py", "line": 255, "end_line": 281, "label": "Bounded append"},
+        {"path": "src/avow/ledger.py", "line": 410, "end_line": 433, "label": "Pinned verification"}
       ]
     }
   ],
