@@ -3,7 +3,6 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 const PACKAGE_ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -78,28 +77,26 @@ interface PackOutput {
   filename: string;
 }
 
+// TypeScript 7 replaced the classic JavaScript compiler API (`createSourceFile`
+// and the `is*` guards) with the Go-backed `typescript/ast` and `typescript/sync`
+// surfaces. The entry file is a flat list of re-exports, so parse those
+// declarations directly instead of standing up a compiler host.
+const EXPORT_DECLARATION =
+  /export\s+(?:type\s+)?\{([\s\S]*?)\}\s+from\s+["']([^"']+)["']\s*;/g;
+
 function parseEntryExports(source: string): EntryExports {
-  const file = ts.createSourceFile(
-    ENTRY_PATH,
-    source,
-    ts.ScriptTarget.ESNext,
-    true,
-    ts.ScriptKind.TS,
-  );
   const modules: string[] = [];
   const names: string[] = [];
-  for (const statement of file.statements) {
-    if (!ts.isExportDeclaration(statement)) continue;
-    if (
-      statement.moduleSpecifier &&
-      ts.isStringLiteral(statement.moduleSpecifier)
-    ) {
-      modules.push(statement.moduleSpecifier.text);
+  for (const match of source.matchAll(EXPORT_DECLARATION)) {
+    const [, specifiers, module] = match;
+    if (specifiers === undefined || module === undefined) {
+      throw new Error("malformed export declaration");
     }
-    if (statement.exportClause && ts.isNamedExports(statement.exportClause)) {
-      names.push(
-        ...statement.exportClause.elements.map((item) => item.name.text),
-      );
+    modules.push(module);
+    for (const specifier of specifiers.split(",")) {
+      const cleaned = specifier.trim().replace(/^type\s+/, "");
+      const name = cleaned.split(/\s+as\s+/)[0];
+      if (name) names.push(name);
     }
   }
   return { modules, names };
