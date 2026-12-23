@@ -57,14 +57,14 @@
   },
   "dependencies": {
     "@noble/ed25519": "^3.3.0",
-    "canonicalize": "^3.0.0"
+    "canonicalize": "^5.1.0"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
     "@types/node": "^26.6.12",
-    "@vitest/coverage-v8": "4.1.12",
-    "typescript": "^5.9.3",
+    "@vitest/coverage-v8": "5.1.2",
+    "typescript": "^7.1.2",
     "vite": "^8.4.5",
-    "vitest": "4.1.12"
+    "vitest": "5.1.2"
   }
 }

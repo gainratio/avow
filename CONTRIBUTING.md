@@ -31,6 +31,7 @@ What these verify:
 - **`uv run poe gate`**: `ruff` lint & format, `mypy --strict`, `xenon` complexity (`A/A/A`), and `pytest` with `>= 90%` branch coverage (including `README.md` live CLI/Python execution and cross-language `testdata/` vectors).
 - **`uv run poe workflow-contract`**: GitHub workflow security contracts, `gitleaks` rules, and sdist/wheel isolation (`avow` top-level package only).
 - **`pnpm --dir ts gate`** & **`pnpm --dir ts/packages/receipt-ui gate`**: Biome lint/format, `tsc --noEmit`, Vitest coverage, package build, and release benchmark.
+- **`uv run python -m benchmarks.release`**: the Python envelope and ledger performance budgets; CI enforces them on every push and pull request, and the release candidate runs them too.
 
 ## Key Contribution Rules
 
