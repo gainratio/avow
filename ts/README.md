@@ -37,6 +37,11 @@ Verification proves that the payload is unchanged and was signed by the caller-p
 key. It does not prove correctness, freshness, wall-clock time, or the honesty of the
 signer.
 
+Verification also fails closed and coded on a malformed envelope. A receipt that is not
+an object, or whose `payload_hash`, `public_key`, or `signature` is not a string, raises
+the base `AvowError` with code `avow.error` instead of leaking a `TypeError`. The
+`@gainratio/receipt-ui` components render that path as _Not verified_.
+
 Not a replay defence: a valid receipt verifies identically every time it is presented.
 Callers needing replay protection sign their own nonce, audience, and expiry claims
 into the payload and check them after `verifySignature`; the repository's

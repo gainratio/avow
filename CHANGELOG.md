@@ -4,8 +4,22 @@ All notable standalone Avow changes will be recorded here.
 
 ## [Unreleased]
 
+### Changed
+
+- **TypeScript development floor is Node 22.22.2.** `@gainratio/receipt-ui`'s jsdom
+  30.1.3 test dependency resolves undici 8.14.1 and requires Node 22.22.2 or newer, so the
+  documented floor, both `engines` fields, CI, and the release-candidate check now agree
+  on Node 22.22.2.
+- **Removed the long-deprecated Python `avow.errors.ReplayMismatch` alias.** Its comment
+  said it would be removed in 0.4.0; the alias pointed at `PayloadHashMismatch` and was
+  unused. Use `avow.errors.PayloadHashMismatch` (code `avow.payload_hash_mismatch`).
+
 ### Fixed
 
+- **Malformed receipts fail closed in TypeScript.** `verifySignature` now validates the
+  receipt envelope before reading its fields, raising a coded `AvowError` instead of a
+  raw `TypeError` for a null or structurally malformed receipt. `@gainratio/receipt-ui`
+  catches the same path and renders _Not verified_.
 - **`import avow` no longer fails on Windows.** `avow.ledger` imported `fcntl` at module
   scope, so the whole package (including `sign_payload` and `verify_receipt`) raised
   `ModuleNotFoundError` on a platform the docs already described as supported. The
@@ -82,7 +96,8 @@ The first release built from this repository, and the first clean `avow` wheel.
 >   sealed by `0.4.x` or older stopped verifying. Fixed in `0.5.3`.
 > - **`@edgeproc/avow` removed `ReplayMismatch`.** It was a deprecated alias of
 >   `PayloadHashMismatch` since `0.3.0`. Use `PayloadHashMismatch` (code
->   `avow.payload_hash_mismatch`). Python still has `avow.errors.ReplayMismatch`.
+>   `avow.payload_hash_mismatch`). Python still had `avow.errors.ReplayMismatch` in 0.5.3;
+>   the Unreleased entry removes the alias.
 > - **`@edgeproc/avow` removed the metrics exports** (`binaryRates`, `confusionCounts`,
 >   `ratesFromCounts`, `DEFAULT_THRESHOLD`, `precisionAtK`, `recallAtK`, `f1AtK`, `mrr`,
 >   `binaryJudgments`, `AssayError`, `EmptyRelevantSet`, `InvalidRankingRequest`,

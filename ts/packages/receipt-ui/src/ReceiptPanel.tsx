@@ -9,6 +9,12 @@ import { useReceiptVerification } from "./useReceiptVerification.js";
 // field on the receipt.
 const ALGORITHM = "Ed25519";
 
+// The receipt arrives from outside the typed program, so display fields are read
+// defensively. A malformed value renders as empty metadata while the verdict
+// still fails closed to _Not verified_.
+const displayHex = (value: unknown): string =>
+  typeof value === "string" ? shortenHex(value) : "";
+
 /**
  * Full receipt view: the verification verdict, the envelope metadata (algorithm,
  * shortened signer key, payload hash and signature), and — via `renderPayload` —
@@ -21,6 +27,11 @@ export function ReceiptPanel<S extends JsonValue>(
   const verify = props.verify ?? verifySignature;
   const status = useReceiptVerification(receipt, expectedPublicKey, verify);
   const meta = labels?.panel;
+  const safe = receipt as unknown as Record<string, unknown> | null | undefined;
+  const payload =
+    typeof safe === "object" && safe !== null && "payload" in safe
+      ? (safe.payload as S)
+      : undefined;
   return (
     <section
       aria-label={meta?.receipt ?? "Signed receipt"}
@@ -35,26 +46,24 @@ export function ReceiptPanel<S extends JsonValue>(
         <div className="receipt-panel__row">
           <dt>{meta?.signerKey ?? "Signer key"}</dt>
           <dd>
-            <code>{shortenHex(receipt.public_key)}</code>
+            <code>{displayHex(safe?.public_key)}</code>
           </dd>
         </div>
         <div className="receipt-panel__row">
           <dt>{meta?.payloadHash ?? "Payload hash"}</dt>
           <dd>
-            <code>{shortenHex(receipt.payload_hash)}</code>
+            <code>{displayHex(safe?.payload_hash)}</code>
           </dd>
         </div>
         <div className="receipt-panel__row">
           <dt>{meta?.signature ?? "Signature"}</dt>
           <dd>
-            <code>{shortenHex(receipt.signature)}</code>
+            <code>{displayHex(safe?.signature)}</code>
           </dd>
         </div>
       </dl>
-      {renderPayload ? (
-        <div className="receipt-panel__payload">
-          {renderPayload(receipt.payload)}
-        </div>
+      {renderPayload && payload !== undefined ? (
+        <div className="receipt-panel__payload">{renderPayload(payload)}</div>
       ) : null}
     </section>
   );

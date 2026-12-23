@@ -6,9 +6,10 @@ released from `receipt-ui-vX.Y.Z` tags.
 
 ## [Unreleased]
 
-- Docs only, no code change: with `@gainratio/avow` `0.5.3`, receipts sealed by avow
-  `0.4.x` (no `schema` field) render _Verified_ again. The `^0.5.2` peer range already
-  accepts `0.5.3`, so no receipt-ui release is needed.
+- No release needed: with `@gainratio/avow` `0.5.3`, receipts sealed by avow `0.4.x`
+  (no `schema` field) render _Verified_ again. Published `0.3.0` declares the peer
+  `@gainratio/avow ^0.5.2`, which already accepts `0.5.3`; the source manifest keeps
+  the same `^0.5.2` range so it matches the published tarball.
 
 ## [0.3.0]
 

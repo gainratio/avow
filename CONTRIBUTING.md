@@ -5,7 +5,7 @@ Thank you for helping improve Avow. Please read [docs/GETTING_STARTED.md](docs/G
 ## Prerequisites
 
 - **Python**: `3.12` or `3.13` and [`uv`](https://docs.astral.sh/uv/)
-- **Node.js**: `>= 22.13` with `pnpm@11.5.0` (for TypeScript `@gainratio/avow` and `@gainratio/receipt-ui`)
+- **Node.js**: `>= 22.22.2` with `pnpm@11.5.0` (for TypeScript `@gainratio/avow` and `@gainratio/receipt-ui`)
 
 ## Setup
 

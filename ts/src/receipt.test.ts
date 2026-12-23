@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { JsonValue } from "./canonical.js";
 import {
-  type AvowError,
+  AvowError,
   PayloadHashMismatch,
   ReceiptSchemaMismatch,
   SignatureBytesInvalid,
@@ -210,6 +210,37 @@ describe("verification snapshots", () => {
     mutable.state = "after";
 
     await expect(pending).rejects.toThrow(SignatureInvalid);
+  });
+});
+
+describe("malformed receipts fail closed with a coded error", () => {
+  it.each([
+    ["a null receipt", null],
+    ["a string receipt", "not a receipt"],
+  ])("rejects %s without leaking a TypeError", async (_name, malformed) => {
+    await expect(
+      verifySignature(
+        malformed as unknown as SignedReceipt<JsonValue>,
+        data.public_key,
+      ),
+    ).rejects.toMatchObject({ code: "avow.error" });
+    await expect(
+      verifySignature(
+        malformed as unknown as SignedReceipt<JsonValue>,
+        data.public_key,
+      ),
+    ).rejects.toThrow(AvowError);
+  });
+
+  it("rejects a receipt whose envelope field is not a string", async () => {
+    const receipt = await signPayload({ state: "sealed" }, data.seed_hex);
+    const malformed = {
+      ...receipt,
+      public_key: 42,
+    } as unknown as SignedReceipt<typeof receipt.payload>;
+    await expect(
+      verifySignature(malformed, receipt.public_key),
+    ).rejects.toMatchObject({ code: "avow.error" });
   });
 });
 
