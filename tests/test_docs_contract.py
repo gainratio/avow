@@ -8,10 +8,20 @@ import tarfile
 import zipfile
 from pathlib import Path
 
+from avow import generate_signing_key, public_key_hex, sign_payload, verify_receipt
+
 _README = Path("README.md")
 _TYPESCRIPT_README = Path("ts/README.md")
 _ARCHITECTURE = Path("docs/ARCHITECTURE.md")
 _GETTING_STARTED = Path("docs/GETTING_STARTED.md")
+_PAGES_THAT_SAY_WHAT_A_RECEIPT_PROVES = (
+    _README,
+    Path("QUICKSTART.md"),
+    Path("SECURITY.md"),
+    _ARCHITECTURE,
+    Path("docs/OPERATIONS.md"),
+    _TYPESCRIPT_README,
+)
 _FORBIDDEN_OPENING = ("Assay", "score", "ranking", "recommendation", "AML", "astrology")
 _TREE_LINE = re.compile(
     r"^(src/avow|ts/src)/\s+→\s+(Python wheel|npm tarball):\s+(\S+)/$",
@@ -138,7 +148,7 @@ def test_should_open_readme_with_one_clear_product_identity() -> None:
     problem = " ".join(_problem_paragraphs(markdown).lower().split())
     # Then it explains the complete plain-language purpose without leading jargon
     assert all(term in tagline for term in ("json", "receipt", "check offline"))
-    assert all(term in problem for term in ("public key", "no server", "no internet"))
+    assert all(term in problem for term in ("public key", "no internet", "exactly what you signed"))
 
 
 def test_should_put_one_line_install_before_internals_and_keep_the_evidence_loop() -> None:
@@ -151,7 +161,7 @@ def test_should_put_one_line_install_before_internals_and_keep_the_evidence_loop
         r"```bash\n(bash examples/run_evidence_loop\.sh)\n```",
         Path("QUICKSTART.md").read_text(encoding="utf-8"),
     )
-    # Then a cold reader starts from one install line and the evidence loop stays one line
+    # Then a new reader starts from one install line and the evidence loop stays one line
     assert commands == ('pip install "avow[cli]>=0.6.0"',)
     assert loop == ["bash examples/run_evidence_loop.sh"]
 
@@ -274,7 +284,7 @@ def test_should_resolve_every_readme_local_link() -> None:
     links = _local_links(_readme())
     # When the checkout resolves those destinations
     assert links
-    # Then no cold-reader path is broken
+    # Then no link on the front page is broken
     assert tuple(path for path in links if not path.exists()) == ()
 
 
@@ -325,6 +335,21 @@ def test_should_state_replay_and_key_custody_limits_in_the_readme() -> None:
     assert "replay" in flat.lower()
     assert "docs/OPERATIONS.md#replay-protection-is-caller-owned" in flat
     assert all(term in flat for term in ("not encrypted", "file permissions", "KMS", "HSM"))
+
+
+def test_should_warn_that_the_key_holder_can_sign_a_different_version_later() -> None:
+    # Given two versions of one record, both signed by whoever holds the private key
+    key = generate_signing_key()
+    versions = tuple(sign_payload({"approved_by": name}, key) for name in ("dana", "mallory"))
+    # When each is checked, both pass, so a receipt cannot rule out a change by its own signer
+    for receipt in versions:
+        verify_receipt(receipt, expected_public_key=public_key_hex(key))
+    # Then every page that says what a receipt proves says this too
+    pages = {
+        page: page.read_text(encoding="utf-8") for page in _PAGES_THAT_SAY_WHAT_A_RECEIPT_PROVES
+    }
+    warning = re.compile(r"can\s+sign\s+a\s+different\s+version")
+    assert [str(page) for page, text in pages.items() if not warning.search(text)] == []
 
 
 def test_should_give_operators_replay_and_rotation_recipes() -> None:

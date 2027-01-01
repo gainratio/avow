@@ -5,7 +5,7 @@
     "access": "public"
   },
   "type": "module",
-  "description": "Avow signs a JSON record and gives you a receipt, a file anyone can check offline to see that nobody changed it and who signed it.",
+  "description": "Avow signs a JSON record and gives you a receipt, a file anyone can check offline to see that it is exactly what you signed.",
   "keywords": [
     "ed25519",
     "rfc8785",

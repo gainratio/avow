@@ -29,6 +29,10 @@ Avow verifies content integrity and a caller-pinned Ed25519 signer. It does not 
 payloads confidential, establish that evidence is true, or prevent a valid receipt from
 being presented more than once. Private signing keys remain the operator's responsibility.
 
+Whoever holds the private key can sign a different version of the same record later, and a
+receipt does not show when it was signed. To notice such a change, someone else must already
+hold the earlier receipt or a ledger head that covers it.
+
 Release workflows use short-lived PyPI and npm OIDC identities. They do not accept stored
 registry write tokens. Eligibility, tests, dependency and secret scans, artifact builds,
 and clean-install checks run before either minimal publishing job can request an OIDC

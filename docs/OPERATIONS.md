@@ -185,6 +185,10 @@ Avow proves that the received payload is unchanged and signed by the caller-pinn
 key. With a correctly pinned ledger head, it also detects deletion, insertion,
 reordering, foreign entries, and truncation of the recorded chain.
 
+It does not protect against the signer. Whoever holds the private key can sign a different
+version of the same record later, or rebuild a whole ledger. What stops that from going
+unnoticed is a receipt or a ledger head that someone else already has.
+
 It does not prove semantic correctness, completeness, fairness, freshness, wall-clock
 time, signer honesty, authorization, confidentiality, or first presentation. A valid
 receipt can be replayed forever. Applications needing semantic replay prevention must

@@ -129,7 +129,10 @@ that it ends where the head file you supplied says it does.
 
 ## What this does not prove
 
-Avow does not check that the record is true, that the signer was honest, or when it was
-signed. It does not encrypt the record, and it does not stop someone from showing an old
-receipt again. Keep sensitive data out of receipts and ledgers unless you mean to store it as
-plain text.
+Whoever holds the private key can sign a different version of the same record later. Both
+receipts pass the check, and neither shows when it was signed. If people need to know that the
+signer didn't change the record, give them the receipt on the day it is signed.
+
+Avow does not check that the record is true or that the signer was honest. It does not encrypt
+the record, and it does not stop someone from showing an old receipt again. Keep sensitive data
+out of receipts and ledgers unless you mean to store it as plain text.

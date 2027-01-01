@@ -115,11 +115,11 @@ gitignored here and must never be committed; share only the `.pub` file.
 
 | Alternative | Better when | Avow is better when |
 |---|---|---|
-| A plain hash or checksum | You only need to spot accidental corruption. | You must also prove *who* sealed the record. |
+| A plain hash or checksum | You only need to spot accidental corruption. | You must also prove *which key* signed the record. |
 | GPG, minisign, or `ssh-keygen -Y sign` over a file | You sign files for people who already use those tools. | The thing you seal is structured data that different programs re-serialize: canonical JSON keeps the check stable, and Python and TypeScript share one receipt format. |
 | Sigstore or a transparency log | You want public, time-stamped, third-party-witnessed signing of software releases. | You want no account, online signing service, or public log: only a key pair and files you control. |
 | JWS / JWT libraries | You need standard web tokens for login or APIs. | You want a small, fixed receipt format with the evidence kept inside, verified against a key pinned out of band. |
-| A database audit table | Everyone who checks can query your database. | The proof has to travel to someone who cannot reach, or should not have to trust, your systems. |
+| A database audit table | Everyone who checks can query your database. | The record travels to someone who cannot reach your systems and wants to check that it is still what you signed. |
 
 ## Security and trust model
 
@@ -132,7 +132,8 @@ gitignored here and must never be committed; share only the `.pub` file.
   and never returns a partial result. `avow sign` refuses a private key file that other
   users can read (`avow.key_permissions_insecure`), and a ledger whose head was not
   installed stops with `avow.ledger_recovery_required`.
-- **Not protected:** the truth or freshness of the record; replay of a valid receipt;
+- **Not protected:** the truth or freshness of the record; a different version signed later by
+  whoever holds the private key; replay of a valid receipt;
   confidentiality (the record is plain text); a private key someone else has read (it is
   an unencrypted seed guarded only by file permissions); and a ledger plus its head file
   both rewritten by an attacker, unless you pinned the head elsewhere.
@@ -197,6 +198,10 @@ presented again. A neighboring ledger-head file is only a convenience copy, not 
 independent trust anchor. Receipts contain their JSON payload in cleartext; signing is
 not encryption or redaction.
 
+- **Not proof against the signer.** Whoever holds the private key can sign a different version
+  of the same record later. Both receipts verify, and neither shows when it was signed. If
+  others need to know that the signer didn't change a record, give them its receipt, or the
+  ledger head that covers it, on the day it is signed.
 - **Not a replay defence.** A valid receipt verifies identically every time it is
   presented; Avow keeps no nonce, audience, or expiry state. Callers that need replay
   protection put those claims inside their own signed payload and check them after

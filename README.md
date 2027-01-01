@@ -1,6 +1,6 @@
 # Avow
 
-Avow signs a JSON record and gives you a receipt, a file anyone can check offline to see that nobody changed it and who signed it.
+Avow signs a JSON record and gives you a receipt, a file anyone can check offline to see that it is exactly what you signed.
 
 [![CI](https://github.com/gainratio/avow/actions/workflows/ci.yml/badge.svg)](https://github.com/gainratio/avow/actions/workflows/ci.yml)
 [![License](https://img.shields.io/github/license/gainratio/avow)](LICENSE)
@@ -8,14 +8,13 @@ Avow signs a JSON record and gives you a receipt, a file anyone can check offlin
 
 **[Website](https://avow.gainratio.com/)** · **[Examples](https://avow.gainratio.com/examples/)** · **[Quickstart](QUICKSTART.md)** · **[How it works](docs/ARCHITECTURE.md)**
 
-Say your team approves a release. Three months later an auditor asks you to prove it. All you
-have is a row in your own database, and the auditor knows you could have edited that row
-yesterday.
+You approve a release and send the approval to a customer. It gets forwarded, copied into
+tickets, and saved in someone else's system. Three months later there is an argument about what
+you approved.
 
-With Avow, you sign the approval when it happens. You keep a private key, and you give the
-auditor the matching public key ahead of time. The receipt is one small file that holds the
-record and your signature. The auditor checks it on their own machine, with no server and no
-internet. If one word of the record was changed, the check fails.
+With Avow, you sign the approval when you make it. The customer gets one small file, the receipt,
+and your public key. They can check on their own computer, with no internet, that this is exactly
+what you signed. If one word was changed along the way, the check fails.
 
 You can use it from the command line, from Python, or from TypeScript.
 
@@ -61,16 +60,19 @@ avow.payload_hash_mismatch
 exit code: 2
 ```
 
-`signing.key` is your private key, so keep it to yourself. `signing.key.pub` is the public key
-you give to whoever will check your receipts.
+`signing.key` is your private key, so keep it to yourself. `signing.key.pub` is your public key.
+Give it to the people who will check your receipts, but don't send it in the same message as the
+receipt, or someone could swap both.
 
-To use it in your own code, see [the Python example](QUICKSTART.md#use-it-from-python) or the
+Now put your own record in `decision.json`.
+[Almost any JSON](QUICKSTART.md#supported-json-values) works. To sign from your own code, see
+[the Python example](QUICKSTART.md#use-it-from-python) or the
 [TypeScript package](ts/README.md) (`npm install @gainratio/avow`, Node.js 22.22.2 or newer).
 
 ## When to use it
 
-Use Avow when someone outside your team needs to check a record later, such as an approval, a
-test result, or a setting, and you don't want to run a service for it.
+Use Avow when you send someone a record, such as an approval or a test result, and they may need
+to check later that it is still what you signed.
 
 Use something else if you need:
 
@@ -81,13 +83,16 @@ Use something else if you need:
 
 ## What it does not do
 
-- It can't tell whether the record is true. It shows who signed it and that nobody changed it
-  since. It doesn't show when it was signed.
-- A receipt is not encrypted. Anyone who has the file can read the record, so keep secrets out.
-- It doesn't stop replay: someone can show an old receipt again, and it still checks out.
+- Whoever holds the private key can sign a different version later, and a receipt doesn't show
+  when it was signed. If people need to know that you didn't change the record yourself, give them
+  the receipt on the day you sign it.
+- It shows which key signed the record, not whether the record is true. In the example above, it
+  doesn't prove that Dana really approved the release.
+- Someone can show you an old receipt again, and it will still pass.
   [Here is how to handle that](docs/OPERATIONS.md#replay-protection-is-caller-owned).
+- A receipt is not encrypted. Anyone who has the file can read the record.
 - Your private key is a plain file, protected only by file permissions. Anyone who copies it
-  can sign as you. There is no KMS or HSM support yet.
+  can sign as you. You can't keep it in a cloud key service (KMS) or a hardware key (HSM) yet.
 
 ## Learn more
 

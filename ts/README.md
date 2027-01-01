@@ -1,8 +1,7 @@
 # Avow for TypeScript
 
 Avow signs a JSON record and gives you a receipt. Anyone with your public key can check the
-receipt on their own machine, offline, and see that nobody changed the record and that you
-signed it.
+receipt on their own machine, offline, and see that the record is exactly what you signed.
 
 This folder is version `0.6.0`, which needs Node.js 22.22.2 or newer. If you used the older
 `@edgeproc/avow` package, change your import to `@gainratio/avow`; the old name is
@@ -33,7 +32,8 @@ channel—never from `receipt.public_key`. Every emitted receipt has schema
 
 Verification proves that the payload is unchanged and was signed by the caller-pinned
 key. It does not prove correctness, freshness, wall-clock time, or the honesty of the
-signer.
+signer. Whoever holds the signing seed can sign a different version of the same record
+later, and that receipt verifies too.
 
 Verification also fails closed and coded on a malformed envelope. A receipt that is not
 an object, or whose `payload_hash`, `public_key`, or `signature` is not a string, raises
