@@ -1,4 +1,4 @@
-"""README contract: plain first screen, fixed section order, and examples backed by a real run."""
+"""README contract: short and plain, in a fixed order, with examples backed by a real run."""
 
 from __future__ import annotations
 
@@ -17,21 +17,12 @@ import pytest
 
 _ROOT = Path(__file__).resolve().parents[1]
 _README = _ROOT / "README.md"
+_QUICKSTART = _ROOT / "QUICKSTART.md"
 _TRY = "## Try it"
-_HOW = "## How it works"
-_SECTIONS = (
-    _TRY,
-    _HOW,
-    "## What it does not do",
-    "## When to use something else",
-    "## Install",
-    "## Develop",
-    "## More detail",
-    "## License",
-)
-_TECH_DOCS = "**Technical docs:**"
-_REQUIRED_DOCS = ("docs/ARCHITECTURE.md", "docs/GETTING_STARTED.md")
-_MAP_TEXT = "Explore the interactive architecture map"
+_MORE = "## Learn more"
+_SECTIONS = (_TRY, "## When to use it", "## What it does not do", _MORE)
+_MAX_PROSE_WORDS = 600
+_MAP_TEXT = "interactive architecture map"
 _MAP_PAGE = "docs/architecture/index.html"
 _MAP_SOURCE = _ROOT / "docs" / "architecture" / "runtime.architecture.json"
 _MAX_TAGLINE = 160
@@ -65,8 +56,9 @@ def _readme() -> str:
     return _README.read_text(encoding="utf-8")
 
 
-def _section(heading: str) -> str:
-    return _readme().split(f"\n{heading}\n", maxsplit=1)[1].split("\n## ", maxsplit=1)[0]
+def _section(heading: str, markdown: str | None = None) -> str:
+    text = _readme() if markdown is None else markdown
+    return text.split(f"\n{heading}\n", maxsplit=1)[1].split("\n## ", maxsplit=1)[0]
 
 
 def _intro() -> str:
@@ -103,13 +95,11 @@ def test_should_open_with_name_and_tagline_equal_to_both_package_descriptions() 
     assert tagline == project["project"]["description"] == package["description"]
 
 
-def test_should_put_the_fastest_try_in_bold_right_under_the_tagline() -> None:
-    # Given the first paragraph after the tagline
-    after = _readme().split(_tagline(), maxsplit=1)[1].lstrip("\n")
-    first = after.split("\n\n", maxsplit=1)[0]
-    # Then it is a bold line naming the one-line install
-    assert first.startswith("**") and first.endswith("**")
-    assert "pip install" in first
+def test_should_stay_short_enough_to_read_in_one_go() -> None:
+    # Given the README without its code blocks
+    prose = re.sub(r"^```.*?^```$", "", _readme(), flags=re.MULTILINE | re.DOTALL)
+    # Then detail stays in docs/ instead of growing the front page again
+    assert len(prose.split()) <= _MAX_PROSE_WORDS
 
 
 def test_should_keep_badges_to_ci_license_and_version() -> None:
@@ -118,21 +108,11 @@ def test_should_keep_badges_to_ci_license_and_version() -> None:
     assert _intro().count("[![") <= _MAX_BADGES
 
 
-def test_should_link_technical_docs_from_the_intro() -> None:
-    # Given the intro above Try it
-    line = next(line for line in _intro().splitlines() if line.startswith(_TECH_DOCS))
-    # Then it links the architecture and developer guides, which exist
-    assert all(f"]({doc})" in line for doc in _REQUIRED_DOCS)
-    assert all((_ROOT / doc).is_file() for doc in _REQUIRED_DOCS)
-
-
-def test_should_keep_sections_in_the_standard_order() -> None:
+def test_should_have_only_the_four_standard_sections_in_order() -> None:
     # Given the README's second-level headings
     headings = tuple(re.findall(r"^## .+$", _readme(), re.MULTILINE))
-    # Then every required section appears once, in order
-    assert all(headings.count(section) == 1 for section in _SECTIONS)
-    positions = tuple(headings.index(section) for section in _SECTIONS)
-    assert positions == tuple(sorted(positions))
+    # Then they are exactly the standard ones, so no second pitch creeps in
+    assert headings == _SECTIONS
 
 
 def test_should_keep_internal_jargon_out_of_readme_prose() -> None:
@@ -143,24 +123,18 @@ def test_should_keep_internal_jargon_out_of_readme_prose() -> None:
     assert found == ()
 
 
-def test_should_link_every_technical_doc_from_more_detail() -> None:
+def test_should_link_every_doc_from_learn_more() -> None:
     # Given every doc a reader could need
     docs = sorted(path.relative_to(_ROOT).as_posix() for path in (_ROOT / "docs").glob("*.md"))
-    expected = (*docs, "QUICKSTART.md", "CHANGELOG.md", "SECURITY.md", "PROVENANCE.md")
-    # Then More detail links each one
-    more = _section("## More detail")
-    assert tuple(doc for doc in expected if f"]({doc}" not in more) == ()
-
-
-def test_should_link_develop_to_the_getting_started_guide() -> None:
-    # Given the Develop section
-    # Then it sends new developers to the step-by-step guide
-    assert "](docs/GETTING_STARTED.md)" in _section("## Develop")
+    root_docs = ("QUICKSTART.md", "CHANGELOG.md", "SECURITY.md", "PROVENANCE.md", "LICENSE")
+    # Then Learn more links each one
+    more = _section(_MORE)
+    assert tuple(doc for doc in (*docs, *root_docs) if f"]({doc}" not in more) == ()
 
 
 def test_should_link_the_interactive_architecture_map_and_its_source() -> None:
     # Given every link labelled as the architecture map
-    targets = re.findall(rf"\[{re.escape(_MAP_TEXT)}[^\]]*\]\(([^)\s]+)\)", _readme())
+    targets = re.findall(rf"\[{re.escape(_MAP_TEXT)}\]\(([^)\s]+)\)", _readme())
     # Then it points at the generated page, whose source exists on disk
     assert targets
     assert all(target.endswith(_MAP_PAGE) for target in targets)
@@ -203,8 +177,8 @@ def test_should_print_exactly_the_documented_cli_output(tmp_path: Path) -> None:
 def test_should_print_exactly_the_documented_python_output_with_network_disabled(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # Given the Python example, its documented output, and no network
-    section = _section(_TRY).split("### From Python", maxsplit=1)[1]
+    # Given the quickstart's Python example, its documented output, and no network
+    section = _section("## Use it from Python", _QUICKSTART.read_text(encoding="utf-8"))
     source, documented = _fenced(section, "python"), _fenced(section, "text")
 
     def refuse_socket(*_args: object, **_kwargs: object) -> socket.socket:
@@ -214,6 +188,6 @@ def test_should_print_exactly_the_documented_python_output_with_network_disabled
     # When the example runs against this checkout
     printed = io.StringIO()
     with contextlib.redirect_stdout(printed):
-        exec(compile(source, "README.md", "exec"), {})  # noqa: S102 - README example is the subject
-    # Then the README shows the real output
+        exec(compile(source, "QUICKSTART.md", "exec"), {})  # noqa: S102 - the example is the subject
+    # Then the quickstart shows the real output
     assert printed.getvalue() == documented

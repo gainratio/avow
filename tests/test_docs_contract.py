@@ -145,18 +145,20 @@ def test_should_put_one_line_install_before_internals_and_keep_the_evidence_loop
     # Given the root product interface
     markdown = _readme()
     # When its runnable paths are extracted
-    assert markdown.index("## Try it") < markdown.index("## How it works")
-    assert markdown.index("## How it works") < markdown.index("## Install")
+    assert markdown.index("## Try it") < markdown.index("docs/GETTING_STARTED.md")
     commands = _first_runnable_block(markdown)
-    loop = re.findall(r"```bash\n(bash examples/run_evidence_loop\.sh)\n```", markdown)
+    loop = re.findall(
+        r"```bash\n(bash examples/run_evidence_loop\.sh)\n```",
+        Path("QUICKSTART.md").read_text(encoding="utf-8"),
+    )
     # Then a cold reader starts from one install line and the evidence loop stays one line
     assert commands == ('pip install "avow[cli]>=0.6.0"',)
     assert loop == ["bash examples/run_evidence_loop.sh"]
 
 
 def test_should_explain_prerequisites_and_checkout_command_selection() -> None:
-    # Given the install section and the developer guide
-    install = " ".join(_readme().partition("## Install")[2].partition("\n## ")[0].lower().split())
+    # Given the README's first steps and the developer guide
+    install = " ".join(_readme().partition("## Try it")[2].partition("\n## ")[0].lower().split())
     guide = " ".join(_getting_started().lower().split())
     # When prerequisites and command resolution are read
     assert all(term in install for term in ("python 3.12", "node.js 22.22.2"))
@@ -177,8 +179,8 @@ def test_should_pin_typescript_signer_independently_of_receipt() -> None:
 
 
 def test_should_keep_opening_free_of_other_domain_language() -> None:
-    # Given the first screen, everything before the architecture explanation
-    opening = _readme().partition("## How it works")[0]
+    # Given the first screen, everything before the comparison with other tools
+    opening = _readme().partition("## When to use it")[0]
     # When cross-product vocabulary is checked
     violations = tuple(
         word for word in _FORBIDDEN_OPENING if re.search(rf"\b{word}\b", opening, re.I)
@@ -188,11 +190,11 @@ def test_should_keep_opening_free_of_other_domain_language() -> None:
 
 
 def test_should_state_proof_limits_and_first_clean_release_status() -> None:
-    # Given the root product interface
-    markdown = _readme()
+    # Given the architecture guide, which holds the proof limits and release history
+    markdown = _architecture()
     # When proof and release claims are inspected
-    assert "## What this proves" in _architecture()
-    assert "## What this does not prove" in _architecture()
+    assert "## What this proves" in markdown
+    assert "## What this does not prove" in markdown
     # Then 0.5.0 is named as the first clean release and 0.1.0-0.4.1 as the broken ones
     assert _source_version() == "0.6.0"
     assert "`0.5.0`" in markdown
@@ -206,16 +208,15 @@ def test_should_state_proof_limits_and_first_clean_release_status() -> None:
 
 def test_should_state_both_release_versions_without_registry_drift() -> None:
     # Given the Python and npm sources plus their reader-facing status
-    root = _readme()
+    architecture = _architecture()
     quickstart = Path("QUICKSTART.md").read_text(encoding="utf-8")
     typescript = _TYPESCRIPT_README.read_text(encoding="utf-8")
     security = Path("SECURITY.md").read_text(encoding="utf-8")
-    # Then both ecosystems ship the same 0.6.0 and no doc still names the dev candidate
+    docs = (architecture, quickstart, typescript, security)
+    # Then both sources are at the same 0.6.0 and no doc still names the dev candidate
     assert (_source_version(), _npm_source_version()) == ("0.6.0", "0.6.0")
-    assert all("`0.6.0`" in text for text in (root, quickstart, typescript, security))
-    assert not any(
-        re.search(r"0\.5\.0[.-]dev", text) for text in (root, quickstart, typescript, security)
-    )
+    assert all("`0.6.0`" in text for text in docs)
+    assert not any(re.search(r"0\.5\.0[.-]dev", text) for text in (_readme(), *docs))
     assert "dist/avow-0.6.0-py3-none-any.whl[cli]" in quickstart
 
 
@@ -250,7 +251,7 @@ def test_should_keep_release_tooling_out_of_end_user_first_run() -> None:
     release = _getting_started().partition("## Maintainer release check")[2]
     # Then users still get one simple start while maintainers get exact tool prerequisites
     assert first_run == 'pip install "avow[cli]>=0.6.0"'
-    assert "release-candidate" not in markdown.partition("## How it works")[0]
+    assert "release-candidate" not in markdown
     assert all(item in release for item in ("Node 22", "Corepack", "pnpm 11.5.0"))
     assert "uv run poe release-candidate" in release
 

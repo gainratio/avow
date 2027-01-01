@@ -1,11 +1,8 @@
 # Avow architecture
 
-## TL;DR
-
-Avow writes a JSON record in one fixed byte form, fingerprints it with SHA-256, and signs
-it with Ed25519. The result is a receipt. A verifier checks the receipt offline against a
-public key it got some other way, never the one inside the receipt. An optional ledger
-chains receipts so a deleted, inserted, reordered, or truncated entry is caught.
+This page explains how Avow makes and checks a receipt, what a receipt does and does not
+prove, and how Avow compares with other signing tools. To try it first, see the
+[README](../README.md#try-it).
 
 ## How signing and checking work
 
@@ -14,7 +11,8 @@ canonical byte form (RFC 8785, so the same data always produces the same bytes),
 its SHA-256 fingerprint, and signs those bytes with Ed25519. The receipt holds the record,
 the fingerprint, the signer's public key, and the signature. A verifier recomputes the
 fingerprint, requires the signer to be the public key it was given separately (never the
-one inside the receipt), and checks the signature, all offline.
+one inside the receipt), and checks the signature, all offline. An optional ledger chains
+receipts together, so a deleted, inserted, reordered, or cut-off entry is caught.
 
 ```mermaid
 flowchart LR
@@ -86,6 +84,8 @@ action-policy logic belong to their applications, not to Avow.
   reordering, and truncation: [Ledger recovery](OPERATIONS.md#ledger-recovery).
 - Sign and verify the same receipt format from TypeScript, held to Python by shared test
   vectors in `testdata/`: [TypeScript package](../ts/README.md).
+- Show a receipt and whether it checks out in a React app: [`<ReceiptBadge>` and
+  `<ReceiptPanel>`](../ts/packages/receipt-ui/README.md) from `@gainratio/receipt-ui`.
 - Branch on stable error codes instead of messages:
   [Stable command boundary](OPERATIONS.md#stable-command-boundary).
 
@@ -209,21 +209,30 @@ not encryption or redaction.
 
 ## Versions and publication
 
-The Python and npm source versions are both `0.6.0`. `0.5.0` was the first release built
-from this repository; `0.5.1` moves Typer to an optional `cli` extra, so `pip install avow`
-is the library alone and `pip install "avow[cli]"` adds the `avow` command. `0.5.2` renames
-the npm package from `@edgeproc/avow` to `@gainratio/avow` with no code change. `0.5.3`
-accepts receipts with no `schema` field (sealed by `0.4.x` and older) again. `0.6.0`
-removes the deprecated Python `ReplayMismatch` alias, fails closed on malformed TypeScript
-receipts, raises the TypeScript Node floor to 22.22.2, and moves `canonicalize`, Vitest,
-TypeScript, and jsdom to new majors. Pushing the exact tag `v0.6.0` is the only thing that
-publishes them, through the trusted-publishing
-workflow. Python releases `0.1.0` through `0.4.1` were built from
-the pre-split repository and shipped top-level `assay/` and `writ/` packages that
-overwrote `assay-engine`; they are now yanked on PyPI. If an
-older `avow` removed `assay-engine`'s files, run
-`pip uninstall assay-engine && pip install assay-engine`. Where this repository came from
-is recorded in [PROVENANCE.md](../PROVENANCE.md).
+The Python and TypeScript source versions are both `0.6.0`. On PyPI, `avow` is at `0.6.0`. On
+npm, `@gainratio/avow` is still at `0.5.3`, because the npm step of the `0.6.0` release failed
+(checked 1 January 2027). Receipts made by Python `0.6.0` check out in npm `0.5.3`, and the
+other way round.
+
+`pip install avow` is the Python library alone. `pip install "avow[cli]"` adds the `avow`
+command.
+
+Releases are published by a GitHub workflow that runs only when the exact version tag, such as
+`v0.6.0`, is pushed. The [CHANGELOG](../CHANGELOG.md) says what each release changed.
+
+If you are coming from an old version:
+
+- The npm package used to be called `@edgeproc/avow`. That name is deprecated, so change your
+  import to `@gainratio/avow`.
+- Receipts from `0.4.x` and older have no `schema` field. `0.5.3` and newer accept them;
+  `0.5.0` to `0.5.2` refused them by mistake.
+- Python versions `0.1.0` through `0.4.1` came from an older repository and also installed
+  `assay/` and `writ/` folders that overwrote files of `assay-engine`. Don't install them.
+  They are yanked on PyPI, so pip skips them unless you ask for one exactly. If one of them
+  broke `assay-engine`, run `pip uninstall assay-engine && pip install assay-engine`.
+  `0.5.0` was the first release from this repository.
+
+Where this repository came from is recorded in [PROVENANCE.md](../PROVENANCE.md).
 
 ## Limits and roadmap
 
@@ -237,9 +246,10 @@ Python ledger, and the refusal of group- or other-readable key files. The broken
 
 **Shipped:** `0.5.3`, which makes receipts sealed by `0.4.x` and older verify again.
 
-**Shipped:** `0.6.0`, which removes the deprecated Python `ReplayMismatch` alias, fails
-closed on malformed TypeScript receipts, raises the TypeScript Node floor to 22.22.2, and
-moves `canonicalize`, Vitest, TypeScript, and jsdom to new majors.
+**Shipped for Python only:** `0.6.0`, which removes the deprecated Python `ReplayMismatch`
+alias. Its TypeScript half refuses malformed receipts with a fixed code, needs Node.js
+22.22.2, and updates `canonicalize`, Vitest, TypeScript, and jsdom. That half is in this
+repository and not on npm yet.
 
 **Not shipped:** KMS or HSM support for signing keys. Replay protection stays with the
 caller by design; see

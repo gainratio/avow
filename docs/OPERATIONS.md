@@ -1,11 +1,13 @@
 # Operating Avow
 
-## TL;DR
+This page is for people running Avow for real: how to share and replace keys, how to keep a
+ledger of receipts safe, and what each error code means. The three things that matter most:
 
-Keep private keys private, distribute verifier keys through an independent trusted
-channel, and pin ledger heads somewhere the ledger writer cannot rewrite. If Avow
-reports `avow.ledger_recovery_required`, stop appending and reconcile the durable tail
-before installing a new head.
+- Keep the private key private.
+- Give people your public key some other way than inside the receipt.
+- Keep a copy of the ledger's latest head somewhere the ledger's writer can't change. If Avow
+  reports `avow.ledger_recovery_required`, stop adding to the ledger and follow
+  [ledger recovery](#ledger-recovery) first.
 
 ## Runtime and network boundary
 

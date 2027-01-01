@@ -1,16 +1,12 @@
 # Avow for TypeScript
 
-## TL;DR
+Avow signs a JSON record and gives you a receipt. Anyone with your public key can check the
+receipt on their own machine, offline, and see that nobody changed the record and that you
+signed it.
 
-Avow creates signed, tamper-evident records. Give it any JSON evidence; it
-returns a receipt that another machine can verify offline.
-
-This is the `0.6.0` release of `@gainratio/avow`. It still verifies receipts sealed by
-`@edgeproc/avow` `0.4.x` and older, which `0.5.0`–`0.5.2` wrongly refused; `0.6.0` also
-fails closed and coded on malformed envelopes, moves the runtime dependency `canonicalize`
-to 5.1.0, and raises the Node floor to 22.22.2. `0.5.2` was the first under the
-`@gainratio` scope; `@edgeproc/avow` `0.5.1` and older stay installable but are
-deprecated. `0.5.0` was the first built from this repository.
+This folder is version `0.6.0`, which needs Node.js 22.22.2 or newer. If you used the older
+`@edgeproc/avow` package, change your import to `@gainratio/avow`; the old name is
+deprecated. Receipts made by `0.4.x` and older still check out.
 
 ## Usage
 

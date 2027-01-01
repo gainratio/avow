@@ -1,15 +1,14 @@
 # Security policy
 
-## TL;DR
-
-Report suspected vulnerabilities privately. Do not include private keys, production
-payloads, or other secrets in the report.
+If you think you have found a security problem, please report it privately. Do not put
+private keys, real production records, or other secrets in the report.
 
 ## Supported versions
 
-`0.6.0` (Python `avow` and npm `@gainratio/avow`) is the supported release. Python
-releases `0.1.0` through `0.4.1` are unsupported: they shipped stray top-level `assay/`
-and `writ/` packages and are yanked on PyPI.
+The newest release is the supported one. Today that is `0.6.0` of the Python package `avow`
+on PyPI, and `0.5.3` of `@gainratio/avow` on npm, where `0.6.0` has not been published yet
+(checked 1 January 2027). Python releases `0.1.0` through `0.4.1` are not supported: they
+also installed stray `assay/` and `writ/` folders, and they are yanked on PyPI.
 
 ## Report a vulnerability
 

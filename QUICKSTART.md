@@ -1,11 +1,11 @@
 # Avow quickstart
 
-## TL;DR
+Avow signs a JSON record and gives you a receipt, one small file that anyone with your public
+key can check on their own machine. This page runs it from a clone of the repository, using a
+made-up deployment decision as the record. To just install it, start with the
+[README](README.md#try-it).
 
-Avow signs arbitrary JSON into a portable receipt and verifies it locally against a
-public key you pin. This walkthrough uses a real deployment decision, not a toy string.
-
-Prerequisites: Bash, Python 3.12 or newer, and [`uv`](https://docs.astral.sh/uv/).
+You need Bash, Python 3.12 or newer, and [`uv`](https://docs.astral.sh/uv/).
 
 ## Run from the source checkout
 
@@ -13,10 +13,10 @@ Prerequisites: Bash, Python 3.12 or newer, and [`uv`](https://docs.astral.sh/uv/
 bash examples/run_evidence_loop.sh
 ```
 
-Beside this checkout, the script deliberately chooses its `uv run ... avow` command
-before any installed `avow` on `PATH`; the run therefore tests this source. A copied
-`examples/` directory without the checkout uses an installed `avow` instead. Neither
-path creates a database or contacts a service at runtime.
+The script signs the decision, checks the receipt, then changes the record and shows the check
+failing. In a clone it always runs the code in the clone, even if you have another `avow`
+installed. If you copy only the `examples/` folder somewhere else, it uses the installed
+`avow`. Either way it uses local files only and contacts no service.
 
 Expected output:
 
@@ -26,14 +26,13 @@ Original receipt: avow.verify.ok
 Altered receipt: avow.payload_hash_mismatch (expected)
 ```
 
-- `Receipt schema: avow.receipt/v1` means signing emitted the exact envelope version
-  that the verifier accepts.
-- `Original receipt: avow.verify.ok` means the payload hash, caller-pinned signer,
-  and Ed25519 signature matched.
-- `Altered receipt: avow.payload_hash_mismatch (expected)` means changing the copied
-  receipt's deployment outcome was detected before signature verification.
+- `Receipt schema: avow.receipt/v1` is the format version written into the receipt.
+- `Original receipt: avow.verify.ok` means the record is unchanged and was signed by the key
+  you said you trust.
+- `Altered receipt: avow.payload_hash_mismatch (expected)` means the changed record was
+  caught, because it no longer matches its fingerprint.
 
-Set `AVOW_DEMO_DIR` to an empty directory to keep the generated artifacts:
+Set `AVOW_DEMO_DIR` to an empty folder to keep the files it makes:
 
 ```bash
 AVOW_DEMO_DIR="$PWD/demo-output" bash examples/run_evidence_loop.sh
@@ -41,9 +40,9 @@ AVOW_DEMO_DIR="$PWD/demo-output" bash examples/run_evidence_loop.sh
 
 ## Prove the wheel, outside the repository
 
-The checkout is source, not an installed package. To prove the real `0.6.0` Python
-package artifact rather than the source tree, build and install the wheel with its `cli`
-extra (plain `avow` is the library only; the `avow` command needs `avow[cli]`):
+The steps above run the source code. To test the `0.6.0` Python package the way a user would
+get it, build it and install it with its `cli` extra. Plain `avow` is the library only; the
+`avow` command needs `avow[cli]`:
 
 ```bash
 uv build --wheel
@@ -54,7 +53,7 @@ cp -R examples "$tmp/examples"
 PATH="$tmp/venv/bin:$PATH" bash "$tmp/examples/run_evidence_loop.sh"
 ```
 
-That copy contains only `examples/`; it does not rely on imports from `src/`.
+The copied folder has only `examples/` in it, so nothing can come from `src/` by accident.
 
 ## Use the CLI directly
 
@@ -67,39 +66,70 @@ uv run avow ledger verify --ledger evidence.jsonl --head evidence.head --public-
 ```
 
 Successful commands print, in order, `avow.keygen.ok`, `avow.sign.ok`,
-`avow.verify.ok`, `avow.ledger.append.ok`, and `avow.ledger.verify.ok`. The private key
-is `signing.key`; the separately shareable verifier key is `signing.key.pub`.
+`avow.verify.ok`, `avow.ledger.append.ok`, and `avow.ledger.verify.ok`. `signing.key` is the
+private key, so keep it to yourself. `signing.key.pub` is the public key you can share. The
+ledger is a file that chains receipts together, so a removed or reordered one is noticed.
+
+## Use it from Python
+
+This needs only `pip install avow`, without the `cli` extra. Save it as `example.py` and run
+`python example.py`:
+
+```python
+from avow import generate_signing_key, public_key_hex, sign_payload, verify_receipt
+from avow.errors import AvowError
+
+private_key = generate_signing_key()      # stays with whoever signs
+public_key = public_key_hex(private_key)  # handed to whoever checks, ahead of time
+receipt = sign_payload({"service": "checkout-api", "decision": "approved"}, private_key)
+verify_receipt(receipt, expected_public_key=public_key)
+print("original:", receipt.payload, "-> verified")
+
+altered = receipt.model_copy(update={"payload": {"service": "checkout-api", "decision": "rejected"}})
+try:
+    verify_receipt(altered, expected_public_key=public_key)
+except AvowError as error:
+    print("altered: ", altered.payload, "-> refused:", error.code)
+```
+
+It prints:
+
+```text
+original: {'service': 'checkout-api', 'decision': 'approved'} -> verified
+altered:  {'service': 'checkout-api', 'decision': 'rejected'} -> refused: avow.payload_hash_mismatch
+```
 
 ## Supported JSON values
 
-The CLI accepts the complete Avow `JsonValue` domain at the top level: objects,
-arrays, Unicode-scalar strings, finite numbers, booleans, and `null`. Object keys must
-also be Unicode-scalar strings. For Python/TypeScript parity, every integer-valued
-number must be within `-(2^53 - 1)` through `2^53 - 1`, even when Python parsed it as
-an `int`. Encode larger exact quantities as strings. `NaN`, infinities, lone UTF-16
-surrogates, non-string object keys, and values outside this closed I-JSON-compatible
-domain fail before signing.
+A record can be any JSON value: an object, array, string, number, boolean, or `null`. A few
+things are refused before signing, because Python and TypeScript would not write them the
+same way:
 
-Library callers may also sign a frozen Pydantic model. Mutable models are rejected;
-accepted subjects are deep-copied into one detached snapshot before hashing, signing,
-or storing.
+- whole numbers below `-(2^53 - 1)` or above `2^53 - 1` (write larger ones as strings);
+- `NaN` and infinities;
+- broken Unicode (a lone UTF-16 surrogate) in a string or key;
+- object keys that are not strings.
+
+From Python you can also sign a frozen Pydantic model. A model that can still be changed is
+refused. Avow makes its own copy before signing, so later changes to your object don't matter.
 
 ## Read failures safely
 
-The command emits stable codes, not rejected JSON, key material, paths, tracebacks, or
-usage text. Ordinary validation and I/O failures exit `2`. A durable ledger append
-whose head was not installed, or any later append against a mismatched head, emits
-only `avow.ledger_recovery_required` and exits `3`. Do not retry that state blindly;
-follow [ledger recovery](docs/OPERATIONS.md#ledger-recovery).
+When something fails, the command prints one fixed code. It never prints your record, your key,
+or a file path. Most failures exit with `2`. If the ledger and its head file (the record of the
+last entry) no longer agree, for example after a crash halfway through an append, the command
+prints `avow.ledger_recovery_required` and exits with `3`. Don't just retry that one; follow
+[ledger recovery](docs/OPERATIONS.md#ledger-recovery).
 
 ## What this proves
 
-Receipt verification proves unmodified evidence under the public key you supplied.
-Ledger verification additionally proves entry signatures, order, links, and the final
-head you supplied.
+Checking a receipt proves the record is unchanged and was signed by the key you supplied.
+Checking a ledger also proves that every entry is signed, that the order is unchanged, and
+that it ends where the head file you supplied says it does.
 
 ## What this does not prove
 
-Avow does not validate the evidence's meaning, author honesty, correctness, freshness,
-or wall-clock time. It does not encrypt payloads or stop semantic replay. Keep sensitive
-data out of receipts and ledgers unless cleartext retention is intended.
+Avow does not check that the record is true, that the signer was honest, or when it was
+signed. It does not encrypt the record, and it does not stop someone from showing an old
+receipt again. Keep sensitive data out of receipts and ledgers unless you mean to store it as
+plain text.
