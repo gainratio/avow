@@ -8,7 +8,10 @@ import tarfile
 import zipfile
 from pathlib import Path
 
+from typer.testing import CliRunner
+
 from avow import generate_signing_key, public_key_hex, sign_payload, verify_receipt
+from avow.cli import app
 
 _README = Path("README.md")
 _TYPESCRIPT_README = Path("ts/README.md")
@@ -45,6 +48,32 @@ def _npm_source_version() -> str:
     version = package.get("version") if isinstance(package, dict) else None
     assert isinstance(version, str)
     return version
+
+
+def _npm_release() -> tuple[str, str]:
+    """The version npm has and the Node.js it needs, from the page that tracks releases."""
+    status = re.search(
+        r"On npm, `@gainratio/avow` is (?:still )?at `([\d.]+)`, which needs Node\.js ([\d.]+\d)",
+        " ".join(_architecture().split()),
+    )
+    assert status is not None
+    return status.group(1), status.group(2)
+
+
+def _ledger_commands(folder: Path) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """Sign one record in this folder, and give the ledger commands that append and verify it."""
+    key, record, receipt, ledger, head = (
+        str(folder / name) for name in ("a.key", "a.json", "receipt.json", "l.jsonl", "l.head")
+    )
+    Path(record).write_text("{}", encoding="utf-8")
+    files = ("--ledger", ledger, "--head", head)
+    runner = CliRunner()
+    runner.invoke(app, ["keygen", "--out", key])
+    runner.invoke(app, ["sign", "--payload", record, "--key", key, "--out", receipt])
+    return (
+        ("ledger", "append", "--receipt", receipt, *files),
+        ("ledger", "verify", "--public-key", f"{key}.pub", *files),
+    )
 
 
 def _first_paragraph(markdown: str) -> str:
@@ -173,11 +202,39 @@ def test_should_explain_prerequisites_and_checkout_command_selection() -> None:
     install = " ".join(_readme().partition("## Try it")[2].partition("\n## ")[0].lower().split())
     guide = " ".join(_getting_started().lower().split())
     # When prerequisites and command resolution are read
-    assert all(term in install for term in ("python 3.12", "node.js 22.22.2"))
+    assert "python 3.12" in install
     assert all(term in guide for term in ("bash", "python 3.12", "`uv`"))
     # Then the guide says this checkout wins over an unrelated installed command
     assert "before any installed `avow`" in guide
     assert "exercises this source checkout" in guide
+
+
+def test_should_give_the_node_version_that_the_npm_release_needs() -> None:
+    # Given the version npm has, which can be older than the source in this repository
+    version, node = _npm_release()
+    package = json.loads((_TYPESCRIPT_README.parent / "package.json").read_text(encoding="utf-8"))
+    typescript = " ".join(_TYPESCRIPT_README.read_text(encoding="utf-8").split())
+    # When npm catches up with the source, the source's own requirement is the right number
+    assert version != package["version"] or f">={node}" == package["engines"]["node"]
+    # Then both pages that send people to npm give that number
+    assert f"(`npm install @gainratio/avow`, Node.js {node} or newer)" in _readme()
+    assert f"npm still has `{version}`, which needs Node.js {node}" in typescript
+
+
+def test_should_give_the_code_and_exit_status_of_each_ledger_command(tmp_path: Path) -> None:
+    # Given a ledger that lost its last line
+    quickstart = " ".join(Path("QUICKSTART.md").read_text(encoding="utf-8").split())
+    append, verify = _ledger_commands(tmp_path)
+    runner = CliRunner()
+    assert [runner.invoke(app, list(append)).exit_code for _ in range(2)] == [0, 0]
+    ledger = tmp_path / "l.jsonl"
+    ledger.write_text(ledger.read_text(encoding="utf-8").splitlines(keepends=True)[0])
+    # When each command meets it
+    for command in (verify, append):
+        result = runner.invoke(app, list(command))
+        name, code = " ".join(command[:2]), result.stderr.strip()
+        # Then the quickstart gives the code and exit status of that command
+        assert f"`avow {name}` prints `{code}` and exits with `{result.exit_code}`" in quickstart
 
 
 def test_should_pin_typescript_signer_independently_of_receipt() -> None:

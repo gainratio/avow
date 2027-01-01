@@ -67,7 +67,7 @@ receipt, or someone could swap both.
 Now put your own record in `decision.json`.
 [Almost any JSON](QUICKSTART.md#supported-json-values) works. To sign from your own code, see
 [the Python example](QUICKSTART.md#use-it-from-python) or the
-[TypeScript package](ts/README.md) (`npm install @gainratio/avow`, Node.js 22.22.2 or newer).
+[TypeScript package](ts/README.md) (`npm install @gainratio/avow`, Node.js 22.13 or newer).
 
 ## When to use it
 
@@ -100,11 +100,11 @@ Use something else if you need:
   comparison with other tools. There is also an
   [interactive architecture map](docs/architecture/index.html).
 - [Quickstart](QUICKSTART.md): every command, and which JSON values are accepted.
-- [Operations](docs/OPERATIONS.md): sharing and replacing keys, error codes, and keeping many
-  receipts in a ledger.
+- [Operations](docs/OPERATIONS.md): sharing and replacing keys, and keeping many receipts in a
+  ledger.
 - [React components](ts/packages/receipt-ui/README.md) that show whether a receipt checks out.
-- [Work on Avow itself](docs/GETTING_STARTED.md), the [changelog](CHANGELOG.md), and
-  [where the code came from](PROVENANCE.md).
+- [Work on Avow itself](docs/GETTING_STARTED.md), [contribute](CONTRIBUTING.md), or read the
+  [changelog](CHANGELOG.md) and [where the code came from](PROVENANCE.md).
 - [Report a security problem](SECURITY.md) or [ask a question](https://github.com/gainratio/avow/issues).
 
 MIT licensed. See [LICENSE](LICENSE).

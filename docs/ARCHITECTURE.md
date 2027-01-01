@@ -12,7 +12,8 @@ its SHA-256 fingerprint, and signs those bytes with Ed25519. The receipt holds t
 the fingerprint, the signer's public key, and the signature. A verifier recomputes the
 fingerprint, requires the signer to be the public key it was given separately (never the
 one inside the receipt), and checks the signature, all offline. An optional ledger chains
-receipts together, so a deleted, inserted, reordered, or cut-off entry is caught.
+receipts together. If you keep a copy of its head file somewhere else, a deleted, inserted,
+reordered, or cut-off entry is caught.
 
 ```mermaid
 flowchart LR
@@ -80,8 +81,9 @@ action-policy logic belong to their applications, not to Avow.
   [Quickstart](../QUICKSTART.md#use-the-cli-directly).
 - Verify a receipt offline against a public key you pinned:
   [Trust anchors](OPERATIONS.md#trust-anchors).
-- Chain receipts into an append-only ledger that detects deletion, insertion,
-  reordering, and truncation: [Ledger recovery](OPERATIONS.md#ledger-recovery).
+- Chain receipts into an append-only ledger. If you keep a copy of its head file somewhere else,
+  you will notice deletion, insertion, reordering, and truncation:
+  [Ledger recovery](OPERATIONS.md#ledger-recovery).
 - Sign and verify the same receipt format from TypeScript, held to Python by shared test
   vectors in `testdata/`: [TypeScript package](../ts/README.md).
 - Show a receipt and whether it checks out in a React app: [`<ReceiptBadge>` and
@@ -130,8 +132,8 @@ gitignored here and must never be committed; share only the `.pub` file.
 - **Refuses rather than warns:** any mismatch (altered record, wrong signer, bad
   signature, unknown receipt schema) raises a typed error with a stable `avow.*` code
   and never returns a partial result. `avow sign` refuses a private key file that other
-  users can read (`avow.key_permissions_insecure`), and a ledger whose head was not
-  installed stops with `avow.ledger_recovery_required`.
+  users can read (`avow.key_permissions_insecure`), and `avow ledger append` stops with
+  `avow.ledger_recovery_required` when the ledger and its head file disagree.
 - **Not protected:** the truth or freshness of the record; a different version signed later by
   whoever holds the private key; replay of a valid receipt;
   confidentiality (the record is plain text); a private key someone else has read (it is
@@ -215,9 +217,9 @@ not encryption or redaction.
 ## Versions and publication
 
 The Python and TypeScript source versions are both `0.6.0`. On PyPI, `avow` is at `0.6.0`. On
-npm, `@gainratio/avow` is still at `0.5.3`, because the npm step of the `0.6.0` release failed
-(checked 1 January 2027). Receipts made by Python `0.6.0` check out in npm `0.5.3`, and the
-other way round.
+npm, `@gainratio/avow` is still at `0.5.3`, which needs Node.js 22.13 or newer, because the npm step
+of the `0.6.0` release failed (checked 1 January 2027). Receipts made by Python `0.6.0` check out in
+npm `0.5.3`, and the other way round.
 
 `pip install avow` is the Python library alone. `pip install "avow[cli]"` adds the `avow`
 command.
@@ -227,8 +229,8 @@ Releases are published by a GitHub workflow that runs only when the exact versio
 
 If you are coming from an old version:
 
-- The npm package used to be called `@edgeproc/avow`. That name is deprecated, so change your
-  import to `@gainratio/avow`.
+- The npm package used to be called `@edgeproc/avow`. That name gets no new versions, so change
+  your import to `@gainratio/avow`.
 - Receipts from `0.4.x` and older have no `schema` field. `0.5.3` and newer accept them;
   `0.5.0` to `0.5.2` refused them by mistake.
 - Python versions `0.1.0` through `0.4.1` came from an older repository and also installed

@@ -1,13 +1,15 @@
 # Operating Avow
 
 This page is for people running Avow for real: how to share and replace keys, how to keep a
-ledger of receipts safe, and what each error code means. The three things that matter most:
+ledger of receipts safe, and what to do when a ledger fails its check. The three things that matter
+most:
 
 - Keep the private key private.
 - Give people your public key some other way than inside the receipt.
-- Keep a copy of the ledger's latest head somewhere the ledger's writer can't change. If Avow
-  reports `avow.ledger_recovery_required`, stop adding to the ledger and follow
-  [ledger recovery](#ledger-recovery) first.
+- Keep a copy of the ledger's latest head somewhere the ledger's writer can't change. If
+  `avow ledger append` prints `avow.ledger_recovery_required`, or `avow ledger verify` prints
+  `avow.ledger_integrity`, stop adding to the ledger and follow [ledger recovery](#ledger-recovery)
+  first.
 
 ## Runtime and network boundary
 
@@ -51,9 +53,9 @@ malformed/partial lines, invalid signatures, broken links, or a final-head misma
 
 The ledger append is durable before its convenience head is installed. A crash or
 head-write failure in between therefore leaves a real new ledger entry and the prior
-head. Avow reports `avow.ledger_recovery_required` with exit `3`. Every later combined
-append also fails closed while those two files disagree; Avow never absorbs the tail
-into a later append automatically.
+head. That append and every later one stop with `avow.ledger_recovery_required` and exit `3` while
+those two files disagree, and `avow ledger verify` prints `avow.ledger_integrity` and exits with
+`2`. Avow never absorbs the tail into a later append automatically.
 
 Recovery is an operator decision, not a retry loop:
 

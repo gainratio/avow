@@ -68,7 +68,8 @@ uv run avow ledger verify --ledger evidence.jsonl --head evidence.head --public-
 Successful commands print, in order, `avow.keygen.ok`, `avow.sign.ok`,
 `avow.verify.ok`, `avow.ledger.append.ok`, and `avow.ledger.verify.ok`. `signing.key` is the
 private key, so keep it to yourself. `signing.key.pub` is the public key you can share. The
-ledger is a file that chains receipts together, so a removed or reordered one is noticed.
+ledger is a file that chains receipts together. Keep a copy of the head file somewhere else, and you
+will notice if a receipt is removed or moved.
 
 ## Use it from Python
 
@@ -116,16 +117,18 @@ refused. Avow makes its own copy before signing, so later changes to your object
 ## Read failures safely
 
 When something fails, the command prints one fixed code. It never prints your record, your key,
-or a file path. Most failures exit with `2`. If the ledger and its head file (the record of the
-last entry) no longer agree, for example after a crash halfway through an append, the command
-prints `avow.ledger_recovery_required` and exits with `3`. Don't just retry that one; follow
-[ledger recovery](docs/OPERATIONS.md#ledger-recovery).
+or a file path. Most failures exit with `2`.
+
+The ledger and its head file (the record of the last entry) can stop agreeing, for example after a
+crash halfway through an append. Then `avow ledger verify` prints `avow.ledger_integrity` and exits
+with `2`, and `avow ledger append` prints `avow.ledger_recovery_required` and exits with `3`. Don't
+just try again. Follow [ledger recovery](docs/OPERATIONS.md#ledger-recovery).
 
 ## What this proves
 
 Checking a receipt proves the record is unchanged and was signed by the key you supplied.
-Checking a ledger also proves that every entry is signed, that the order is unchanged, and
-that it ends where the head file you supplied says it does.
+Checking a ledger also proves that every entry is signed, and that the entries and their order are
+the same as when the head file you supplied was written.
 
 ## What this does not prove
 
