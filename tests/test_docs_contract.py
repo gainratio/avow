@@ -8,10 +8,23 @@ import tarfile
 import zipfile
 from pathlib import Path
 
+from typer.testing import CliRunner
+
+from avow import generate_signing_key, public_key_hex, sign_payload, verify_receipt
+from avow.cli import app
+
 _README = Path("README.md")
 _TYPESCRIPT_README = Path("ts/README.md")
 _ARCHITECTURE = Path("docs/ARCHITECTURE.md")
 _GETTING_STARTED = Path("docs/GETTING_STARTED.md")
+_PAGES_THAT_SAY_WHAT_A_RECEIPT_PROVES = (
+    _README,
+    Path("QUICKSTART.md"),
+    Path("SECURITY.md"),
+    _ARCHITECTURE,
+    Path("docs/OPERATIONS.md"),
+    _TYPESCRIPT_README,
+)
 _FORBIDDEN_OPENING = ("Assay", "score", "ranking", "recommendation", "AML", "astrology")
 _TREE_LINE = re.compile(
     r"^(src/avow|ts/src)/\s+→\s+(Python wheel|npm tarball):\s+(\S+)/$",
@@ -35,6 +48,32 @@ def _npm_source_version() -> str:
     version = package.get("version") if isinstance(package, dict) else None
     assert isinstance(version, str)
     return version
+
+
+def _npm_release() -> tuple[str, str]:
+    """The version npm has and the Node.js it needs, from the page that tracks releases."""
+    status = re.search(
+        r"On npm, `@gainratio/avow` is (?:still )?at `([\d.]+)`, which needs Node\.js ([\d.]+\d)",
+        " ".join(_architecture().split()),
+    )
+    assert status is not None
+    return status.group(1), status.group(2)
+
+
+def _ledger_commands(folder: Path) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """Sign one record in this folder, and give the ledger commands that append and verify it."""
+    key, record, receipt, ledger, head = (
+        str(folder / name) for name in ("a.key", "a.json", "receipt.json", "l.jsonl", "l.head")
+    )
+    Path(record).write_text("{}", encoding="utf-8")
+    files = ("--ledger", ledger, "--head", head)
+    runner = CliRunner()
+    runner.invoke(app, ["keygen", "--out", key])
+    runner.invoke(app, ["sign", "--payload", record, "--key", key, "--out", receipt])
+    return (
+        ("ledger", "append", "--receipt", receipt, *files),
+        ("ledger", "verify", "--public-key", f"{key}.pub", *files),
+    )
 
 
 def _first_paragraph(markdown: str) -> str:
@@ -122,11 +161,13 @@ def _getting_started() -> str:
     return _GETTING_STARTED.read_text(encoding="utf-8")
 
 
-def _problem_paragraphs(markdown: str) -> str:
+def _story(markdown: str) -> str:
     intro = markdown.partition("\n## ")[0]
-    return " ".join(
+    paragraphs = (
         block for block in re.split(r"\n\s*\n", intro) if not block.startswith(("#", "*", "["))
     )
+    _tagline, *story = paragraphs
+    return " ".join(story)
 
 
 def test_should_open_readme_with_one_clear_product_identity() -> None:
@@ -135,35 +176,65 @@ def test_should_open_readme_with_one_clear_product_identity() -> None:
     # When its identity and plain-language explanation are read
     assert re.findall(r"^# .+$", markdown, re.MULTILINE) == ["# Avow"]
     tagline = _first_paragraph(markdown).lower()
-    problem = " ".join(_problem_paragraphs(markdown).lower().split())
+    story = " ".join(_story(markdown).lower().split())
     # Then it explains the complete plain-language purpose without leading jargon
     assert all(term in tagline for term in ("json", "receipt", "check offline"))
-    assert all(term in problem for term in ("public key", "no server", "no internet"))
+    assert all(term in story for term in ("public key", "no internet", "exactly what you signed"))
 
 
 def test_should_put_one_line_install_before_internals_and_keep_the_evidence_loop() -> None:
     # Given the root product interface
     markdown = _readme()
     # When its runnable paths are extracted
-    assert markdown.index("## Try it") < markdown.index("## How it works")
-    assert markdown.index("## How it works") < markdown.index("## Install")
+    assert markdown.index("## Try it") < markdown.index("docs/GETTING_STARTED.md")
     commands = _first_runnable_block(markdown)
-    loop = re.findall(r"```bash\n(bash examples/run_evidence_loop\.sh)\n```", markdown)
-    # Then a cold reader starts from one install line and the evidence loop stays one line
+    loop = re.findall(
+        r"```bash\n(bash examples/run_evidence_loop\.sh)\n```",
+        Path("QUICKSTART.md").read_text(encoding="utf-8"),
+    )
+    # Then a new reader starts from one install line and the evidence loop stays one line
     assert commands == ('pip install "avow[cli]>=0.6.0"',)
     assert loop == ["bash examples/run_evidence_loop.sh"]
 
 
 def test_should_explain_prerequisites_and_checkout_command_selection() -> None:
-    # Given the install section and the developer guide
-    install = " ".join(_readme().partition("## Install")[2].partition("\n## ")[0].lower().split())
+    # Given the README's first steps and the developer guide
+    install = " ".join(_readme().partition("## Try it")[2].partition("\n## ")[0].lower().split())
     guide = " ".join(_getting_started().lower().split())
     # When prerequisites and command resolution are read
-    assert all(term in install for term in ("python 3.12", "node.js 22.22.2"))
+    assert "python 3.12" in install
     assert all(term in guide for term in ("bash", "python 3.12", "`uv`"))
     # Then the guide says this checkout wins over an unrelated installed command
     assert "before any installed `avow`" in guide
     assert "exercises this source checkout" in guide
+
+
+def test_should_give_the_node_version_that_the_npm_release_needs() -> None:
+    # Given the version npm has, which can be older than the source in this repository
+    version, node = _npm_release()
+    package = json.loads((_TYPESCRIPT_README.parent / "package.json").read_text(encoding="utf-8"))
+    typescript = " ".join(_TYPESCRIPT_README.read_text(encoding="utf-8").split())
+    # When npm catches up with the source, the source's own requirement is the right number
+    assert version != package["version"] or f">={node}" == package["engines"]["node"]
+    # Then both pages that send people to npm give that number
+    assert f"(`npm install @gainratio/avow`, Node.js {node} or newer)" in _readme()
+    assert f"npm still has `{version}`, which needs Node.js {node}" in typescript
+
+
+def test_should_give_the_code_and_exit_status_of_each_ledger_command(tmp_path: Path) -> None:
+    # Given a ledger that lost its last line
+    quickstart = " ".join(Path("QUICKSTART.md").read_text(encoding="utf-8").split())
+    append, verify = _ledger_commands(tmp_path)
+    runner = CliRunner()
+    assert [runner.invoke(app, list(append)).exit_code for _ in range(2)] == [0, 0]
+    ledger = tmp_path / "l.jsonl"
+    ledger.write_text(ledger.read_text(encoding="utf-8").splitlines(keepends=True)[0])
+    # When each command meets it
+    for command in (verify, append):
+        result = runner.invoke(app, list(command))
+        name, code = " ".join(command[:2]), result.stderr.strip()
+        # Then the quickstart gives the code and exit status of that command
+        assert f"`avow {name}` prints `{code}` and exits with `{result.exit_code}`" in quickstart
 
 
 def test_should_pin_typescript_signer_independently_of_receipt() -> None:
@@ -177,8 +248,8 @@ def test_should_pin_typescript_signer_independently_of_receipt() -> None:
 
 
 def test_should_keep_opening_free_of_other_domain_language() -> None:
-    # Given the first screen, everything before the architecture explanation
-    opening = _readme().partition("## How it works")[0]
+    # Given the first screen, everything before the comparison with other tools
+    opening = _readme().partition("## When to use it")[0]
     # When cross-product vocabulary is checked
     violations = tuple(
         word for word in _FORBIDDEN_OPENING if re.search(rf"\b{word}\b", opening, re.I)
@@ -188,11 +259,11 @@ def test_should_keep_opening_free_of_other_domain_language() -> None:
 
 
 def test_should_state_proof_limits_and_first_clean_release_status() -> None:
-    # Given the root product interface
-    markdown = _readme()
+    # Given the architecture guide, which holds the proof limits and release history
+    markdown = _architecture()
     # When proof and release claims are inspected
-    assert "## What this proves" in _architecture()
-    assert "## What this does not prove" in _architecture()
+    assert "## What this proves" in markdown
+    assert "## What this does not prove" in markdown
     # Then 0.5.0 is named as the first clean release and 0.1.0-0.4.1 as the broken ones
     assert _source_version() == "0.6.0"
     assert "`0.5.0`" in markdown
@@ -206,16 +277,15 @@ def test_should_state_proof_limits_and_first_clean_release_status() -> None:
 
 def test_should_state_both_release_versions_without_registry_drift() -> None:
     # Given the Python and npm sources plus their reader-facing status
-    root = _readme()
+    architecture = _architecture()
     quickstart = Path("QUICKSTART.md").read_text(encoding="utf-8")
     typescript = _TYPESCRIPT_README.read_text(encoding="utf-8")
     security = Path("SECURITY.md").read_text(encoding="utf-8")
-    # Then both ecosystems ship the same 0.6.0 and no doc still names the dev candidate
+    docs = (architecture, quickstart, typescript, security)
+    # Then both sources are at the same 0.6.0 and no doc still names the dev candidate
     assert (_source_version(), _npm_source_version()) == ("0.6.0", "0.6.0")
-    assert all("`0.6.0`" in text for text in (root, quickstart, typescript, security))
-    assert not any(
-        re.search(r"0\.5\.0[.-]dev", text) for text in (root, quickstart, typescript, security)
-    )
+    assert all("`0.6.0`" in text for text in docs)
+    assert not any(re.search(r"0\.5\.0[.-]dev", text) for text in (_readme(), *docs))
     assert "dist/avow-0.6.0-py3-none-any.whl[cli]" in quickstart
 
 
@@ -250,7 +320,7 @@ def test_should_keep_release_tooling_out_of_end_user_first_run() -> None:
     release = _getting_started().partition("## Maintainer release check")[2]
     # Then users still get one simple start while maintainers get exact tool prerequisites
     assert first_run == 'pip install "avow[cli]>=0.6.0"'
-    assert "release-candidate" not in markdown.partition("## How it works")[0]
+    assert "release-candidate" not in markdown
     assert all(item in release for item in ("Node 22", "Corepack", "pnpm 11.5.0"))
     assert "uv run poe release-candidate" in release
 
@@ -273,7 +343,7 @@ def test_should_resolve_every_readme_local_link() -> None:
     links = _local_links(_readme())
     # When the checkout resolves those destinations
     assert links
-    # Then no cold-reader path is broken
+    # Then no link on the front page is broken
     assert tuple(path for path in links if not path.exists()) == ()
 
 
@@ -324,6 +394,21 @@ def test_should_state_replay_and_key_custody_limits_in_the_readme() -> None:
     assert "replay" in flat.lower()
     assert "docs/OPERATIONS.md#replay-protection-is-caller-owned" in flat
     assert all(term in flat for term in ("not encrypted", "file permissions", "KMS", "HSM"))
+
+
+def test_should_warn_that_the_key_holder_can_sign_a_different_version_later() -> None:
+    # Given two versions of one record, both signed by whoever holds the private key
+    key = generate_signing_key()
+    versions = tuple(sign_payload({"approved_by": name}, key) for name in ("dana", "mallory"))
+    # When each is checked, both pass, so a receipt cannot rule out a change by its own signer
+    for receipt in versions:
+        verify_receipt(receipt, expected_public_key=public_key_hex(key))
+    # Then every page that says what a receipt proves says this too
+    pages = {
+        page: page.read_text(encoding="utf-8") for page in _PAGES_THAT_SAY_WHAT_A_RECEIPT_PROVES
+    }
+    warning = re.compile(r"can\s+sign\s+a\s+different\s+version")
+    assert [str(page) for page, text in pages.items() if not warning.search(text)] == []
 
 
 def test_should_give_operators_replay_and_rotation_recipes() -> None:

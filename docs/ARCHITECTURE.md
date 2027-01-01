@@ -1,11 +1,8 @@
 # Avow architecture
 
-## TL;DR
-
-Avow writes a JSON record in one fixed byte form, fingerprints it with SHA-256, and signs
-it with Ed25519. The result is a receipt. A verifier checks the receipt offline against a
-public key it got some other way, never the one inside the receipt. An optional ledger
-chains receipts so a deleted, inserted, reordered, or truncated entry is caught.
+This page explains how Avow makes and checks a receipt, what a receipt does and does not
+prove, and how Avow compares with other signing tools. To try it first, see the
+[README](../README.md#try-it).
 
 ## How signing and checking work
 
@@ -14,7 +11,9 @@ canonical byte form (RFC 8785, so the same data always produces the same bytes),
 its SHA-256 fingerprint, and signs those bytes with Ed25519. The receipt holds the record,
 the fingerprint, the signer's public key, and the signature. A verifier recomputes the
 fingerprint, requires the signer to be the public key it was given separately (never the
-one inside the receipt), and checks the signature, all offline.
+one inside the receipt), and checks the signature, all offline. An optional ledger chains
+receipts together. If you keep a copy of its head file somewhere else, a deleted, inserted,
+reordered, or cut-off entry is caught.
 
 ```mermaid
 flowchart LR
@@ -82,10 +81,13 @@ action-policy logic belong to their applications, not to Avow.
   [Quickstart](../QUICKSTART.md#use-the-cli-directly).
 - Verify a receipt offline against a public key you pinned:
   [Trust anchors](OPERATIONS.md#trust-anchors).
-- Chain receipts into an append-only ledger that detects deletion, insertion,
-  reordering, and truncation: [Ledger recovery](OPERATIONS.md#ledger-recovery).
+- Chain receipts into an append-only ledger. If you keep a copy of its head file somewhere else,
+  you will notice deletion, insertion, reordering, and truncation:
+  [Ledger recovery](OPERATIONS.md#ledger-recovery).
 - Sign and verify the same receipt format from TypeScript, held to Python by shared test
   vectors in `testdata/`: [TypeScript package](../ts/README.md).
+- Show a receipt and whether it checks out in a React app: [`<ReceiptBadge>` and
+  `<ReceiptPanel>`](../ts/packages/receipt-ui/README.md) from `@gainratio/receipt-ui`.
 - Branch on stable error codes instead of messages:
   [Stable command boundary](OPERATIONS.md#stable-command-boundary).
 
@@ -115,11 +117,11 @@ gitignored here and must never be committed; share only the `.pub` file.
 
 | Alternative | Better when | Avow is better when |
 |---|---|---|
-| A plain hash or checksum | You only need to spot accidental corruption. | You must also prove *who* sealed the record. |
+| A plain hash or checksum | You only need to spot accidental corruption. | You must also prove *which key* signed the record. |
 | GPG, minisign, or `ssh-keygen -Y sign` over a file | You sign files for people who already use those tools. | The thing you seal is structured data that different programs re-serialize: canonical JSON keeps the check stable, and Python and TypeScript share one receipt format. |
 | Sigstore or a transparency log | You want public, time-stamped, third-party-witnessed signing of software releases. | You want no account, online signing service, or public log: only a key pair and files you control. |
 | JWS / JWT libraries | You need standard web tokens for login or APIs. | You want a small, fixed receipt format with the evidence kept inside, verified against a key pinned out of band. |
-| A database audit table | Everyone who checks can query your database. | The proof has to travel to someone who cannot reach, or should not have to trust, your systems. |
+| A database audit table | Everyone who checks can query your database. | The record travels to someone who cannot reach your systems and wants to check that it is still what you signed. |
 
 ## Security and trust model
 
@@ -130,9 +132,10 @@ gitignored here and must never be committed; share only the `.pub` file.
 - **Refuses rather than warns:** any mismatch (altered record, wrong signer, bad
   signature, unknown receipt schema) raises a typed error with a stable `avow.*` code
   and never returns a partial result. `avow sign` refuses a private key file that other
-  users can read (`avow.key_permissions_insecure`), and a ledger whose head was not
-  installed stops with `avow.ledger_recovery_required`.
-- **Not protected:** the truth or freshness of the record; replay of a valid receipt;
+  users can read (`avow.key_permissions_insecure`), and `avow ledger append` stops with
+  `avow.ledger_recovery_required` when the ledger and its head file disagree.
+- **Not protected:** the truth or freshness of the record; a different version signed later by
+  whoever holds the private key; replay of a valid receipt;
   confidentiality (the record is plain text); a private key someone else has read (it is
   an unencrypted seed guarded only by file permissions); and a ledger plus its head file
   both rewritten by an attacker, unless you pinned the head elsewhere.
@@ -197,6 +200,10 @@ presented again. A neighboring ledger-head file is only a convenience copy, not 
 independent trust anchor. Receipts contain their JSON payload in cleartext; signing is
 not encryption or redaction.
 
+- **Not proof against the signer.** Whoever holds the private key can sign a different version
+  of the same record later. Both receipts verify, and neither shows when it was signed. If
+  others need to know that the signer didn't change a record, give them its receipt, or the
+  ledger head that covers it, on the day it is signed.
 - **Not a replay defence.** A valid receipt verifies identically every time it is
   presented; Avow keeps no nonce, audience, or expiry state. Callers that need replay
   protection put those claims inside their own signed payload and check them after
@@ -209,21 +216,30 @@ not encryption or redaction.
 
 ## Versions and publication
 
-The Python and npm source versions are both `0.6.0`. `0.5.0` was the first release built
-from this repository; `0.5.1` moves Typer to an optional `cli` extra, so `pip install avow`
-is the library alone and `pip install "avow[cli]"` adds the `avow` command. `0.5.2` renames
-the npm package from `@edgeproc/avow` to `@gainratio/avow` with no code change. `0.5.3`
-accepts receipts with no `schema` field (sealed by `0.4.x` and older) again. `0.6.0`
-removes the deprecated Python `ReplayMismatch` alias, fails closed on malformed TypeScript
-receipts, raises the TypeScript Node floor to 22.22.2, and moves `canonicalize`, Vitest,
-TypeScript, and jsdom to new majors. Pushing the exact tag `v0.6.0` is the only thing that
-publishes them, through the trusted-publishing
-workflow. Python releases `0.1.0` through `0.4.1` were built from
-the pre-split repository and shipped top-level `assay/` and `writ/` packages that
-overwrote `assay-engine`; they are now yanked on PyPI. If an
-older `avow` removed `assay-engine`'s files, run
-`pip uninstall assay-engine && pip install assay-engine`. Where this repository came from
-is recorded in [PROVENANCE.md](../PROVENANCE.md).
+The Python and TypeScript source versions are both `0.6.0`. On PyPI, `avow` is at `0.6.0`. On
+npm, `@gainratio/avow` is still at `0.5.3`, which needs Node.js 22.13 or newer, because the npm step
+of the `0.6.0` release failed (checked 1 January 2027). Receipts made by Python `0.6.0` check out in
+npm `0.5.3`, and the other way round.
+
+`pip install avow` is the Python library alone. `pip install "avow[cli]"` adds the `avow`
+command.
+
+Releases are published by a GitHub workflow that runs only when the exact version tag, such as
+`v0.6.0`, is pushed. The [CHANGELOG](../CHANGELOG.md) says what each release changed.
+
+If you are coming from an old version:
+
+- The npm package used to be called `@edgeproc/avow`. That name gets no new versions, so change
+  your import to `@gainratio/avow`.
+- Receipts from `0.4.x` and older have no `schema` field. `0.5.3` and newer accept them;
+  `0.5.0` to `0.5.2` refused them by mistake.
+- Python versions `0.1.0` through `0.4.1` came from an older repository and also installed
+  `assay/` and `writ/` folders that overwrote files of `assay-engine`. Don't install them.
+  They are yanked on PyPI, so pip skips them unless you ask for one exactly. If one of them
+  broke `assay-engine`, run `pip uninstall assay-engine && pip install assay-engine`.
+  `0.5.0` was the first release from this repository.
+
+Where this repository came from is recorded in [PROVENANCE.md](../PROVENANCE.md).
 
 ## Limits and roadmap
 
@@ -237,9 +253,10 @@ Python ledger, and the refusal of group- or other-readable key files. The broken
 
 **Shipped:** `0.5.3`, which makes receipts sealed by `0.4.x` and older verify again.
 
-**Shipped:** `0.6.0`, which removes the deprecated Python `ReplayMismatch` alias, fails
-closed on malformed TypeScript receipts, raises the TypeScript Node floor to 22.22.2, and
-moves `canonicalize`, Vitest, TypeScript, and jsdom to new majors.
+**Shipped for Python only:** `0.6.0`, which removes the deprecated Python `ReplayMismatch`
+alias. Its TypeScript half refuses malformed receipts with a fixed code, needs Node.js
+22.22.2, and updates `canonicalize`, Vitest, TypeScript, and jsdom. That half is in this
+repository and not on npm yet.
 
 **Not shipped:** KMS or HSM support for signing keys. Replay protection stays with the
 caller by design; see

@@ -1,11 +1,15 @@
 # Operating Avow
 
-## TL;DR
+This page is for people running Avow for real: how to share and replace keys, how to keep a
+ledger of receipts safe, and what to do when a ledger fails its check. The three things that matter
+most:
 
-Keep private keys private, distribute verifier keys through an independent trusted
-channel, and pin ledger heads somewhere the ledger writer cannot rewrite. If Avow
-reports `avow.ledger_recovery_required`, stop appending and reconcile the durable tail
-before installing a new head.
+- Keep the private key private.
+- Give people your public key some other way than inside the receipt.
+- Keep a copy of the ledger's latest head somewhere the ledger's writer can't change. If
+  `avow ledger append` prints `avow.ledger_recovery_required`, or `avow ledger verify` prints
+  `avow.ledger_integrity`, stop adding to the ledger and follow [ledger recovery](#ledger-recovery)
+  first.
 
 ## Runtime and network boundary
 
@@ -49,9 +53,9 @@ malformed/partial lines, invalid signatures, broken links, or a final-head misma
 
 The ledger append is durable before its convenience head is installed. A crash or
 head-write failure in between therefore leaves a real new ledger entry and the prior
-head. Avow reports `avow.ledger_recovery_required` with exit `3`. Every later combined
-append also fails closed while those two files disagree; Avow never absorbs the tail
-into a later append automatically.
+head. That append and every later one stop with `avow.ledger_recovery_required` and exit `3` while
+those two files disagree, and `avow ledger verify` prints `avow.ledger_integrity` and exits with
+`2`. Avow never absorbs the tail into a later append automatically.
 
 Recovery is an operator decision, not a retry loop:
 
@@ -182,6 +186,10 @@ Avow has no rotation or revocation mechanism; this is the recipe it supports:
 Avow proves that the received payload is unchanged and signed by the caller-pinned
 key. With a correctly pinned ledger head, it also detects deletion, insertion,
 reordering, foreign entries, and truncation of the recorded chain.
+
+It does not protect against the signer. Whoever holds the private key can sign a different
+version of the same record later, or rebuild a whole ledger. What stops that from going
+unnoticed is a receipt or a ledger head that someone else already has.
 
 It does not prove semantic correctness, completeness, fairness, freshness, wall-clock
 time, signer honesty, authorization, confidentiality, or first presentation. A valid
