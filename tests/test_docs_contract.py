@@ -132,11 +132,13 @@ def _getting_started() -> str:
     return _GETTING_STARTED.read_text(encoding="utf-8")
 
 
-def _problem_paragraphs(markdown: str) -> str:
+def _story(markdown: str) -> str:
     intro = markdown.partition("\n## ")[0]
-    return " ".join(
+    paragraphs = (
         block for block in re.split(r"\n\s*\n", intro) if not block.startswith(("#", "*", "["))
     )
+    _tagline, *story = paragraphs
+    return " ".join(story)
 
 
 def test_should_open_readme_with_one_clear_product_identity() -> None:
@@ -145,10 +147,10 @@ def test_should_open_readme_with_one_clear_product_identity() -> None:
     # When its identity and plain-language explanation are read
     assert re.findall(r"^# .+$", markdown, re.MULTILINE) == ["# Avow"]
     tagline = _first_paragraph(markdown).lower()
-    problem = " ".join(_problem_paragraphs(markdown).lower().split())
+    story = " ".join(_story(markdown).lower().split())
     # Then it explains the complete plain-language purpose without leading jargon
     assert all(term in tagline for term in ("json", "receipt", "check offline"))
-    assert all(term in problem for term in ("public key", "no internet", "exactly what you signed"))
+    assert all(term in story for term in ("public key", "no internet", "exactly what you signed"))
 
 
 def test_should_put_one_line_install_before_internals_and_keep_the_evidence_loop() -> None:
