@@ -53,12 +53,19 @@ Receipts that `0.6.0` could read from a file still verify, unless they are one o
 
 ### Fixed
 
+- **`avow ledger append` checks a receipt before it writes it down.** It used to take any receipt,
+  also one that was changed after it was signed. After that, `avow ledger verify` failed for good,
+  because nothing takes an entry out of a ledger. Now `append` refuses such a receipt and writes
+  nothing. In Python, `append` and `append_and_save_head` raise the same errors as `verify_receipt`.
 - **Avow asks for pydantic `2.11` or newer.** It allowed `2.10`, and with that `avow sign` wrote a
   receipt that `avow verify` refuses with `avow.input.invalid`. If you have such a receipt, rename its
   field `receipt_schema` to `schema`. The signature doesn't cover that name, so it then verifies.
 
 ### Changed
 
+- **A ledger takes receipts from one key only.** `avow ledger verify` could never check a ledger with
+  two keys in it. Now `append` refuses the second key with `avow.signer_mismatch`. Keep one ledger
+  per key.
 - **One limit for nested records in both languages.** A value may sit inside at most 199 lists and
   objects. Python used to sign a deeper record and then couldn't read its own receipt. TypeScript had
   no limit, so it signed and checked receipts that Python refuses. Now neither signs nor checks a

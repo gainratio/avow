@@ -26,6 +26,7 @@ from avow.errors import (
 from avow.ledger import (
     EMPTY_HEAD,
     GENESIS_HASH,
+    LedgerEntry,
     LedgerHead,
     _decode_entry_line,
     _decode_last_line,
@@ -674,8 +675,8 @@ def test_should_reject_a_rehashed_tampered_entry_without_the_signing_key(
             "payload_hash": payload_digest(forged_payload),
         }
     )
-    _rewrite(path, [])
-    append(forged, path=path)
+    entry = LedgerEntry(seq=0, prev_hash=GENESIS_HASH, receipt=forged.model_dump(mode="json"))
+    _rewrite(path, [entry.model_dump_json()])
     # Then integrity verification REJECTS it even with the chain rebuilt around it and
     # the head recomputed: the Ed25519 signature no longer matches the payload, and a
     # recomputed hash cannot launder a forged entry past the pinned key.

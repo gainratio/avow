@@ -136,7 +136,7 @@ class LedgerConfigurationInvalid(AvowError):
 
 
 class LedgerLimitExceeded(AvowError):
-    """A ledger exceeded its supported byte, entry, or line-size boundary."""
+    """A ledger exceeded its supported byte, entry, line-size, or nesting boundary."""
 
     code: ClassVar[str] = "avow.ledger_limit_exceeded"
 

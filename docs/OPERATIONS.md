@@ -42,12 +42,30 @@ host—and supply that pin during verification.
 
 ## Append transaction
 
-`avow ledger append` takes a bounded exclusive lock, checks that the current ledger
-matches the current convenience head, appends and durably flushes one complete JSONL
-entry, then atomically installs the new head. The defaults support at most 100,000
-entries, 64 MiB per ledger, and 64 KiB per encoded line; the lock deadline is five
-seconds in the Python API. Reads fail closed for missing files, non-regular files,
-malformed/partial lines, invalid signatures, broken links, or a final-head mismatch.
+`avow ledger append` adds one receipt at a time. It takes a lock, so that two appends can't mix,
+and compares the last line of the ledger with the head file. Then it adds the new entry, flushes it
+to the disk, and puts the new head in place.
+
+From `0.7.0` on, it checks the receipt before it writes anything. It refuses:
+
+- a receipt that was changed after it was signed, with a code such as `avow.payload_hash_mismatch`;
+- a receipt from another key than the last one in the ledger (`avow.signer_mismatch`), because
+  `avow ledger verify` checks the whole ledger against one key; and
+- a record nested too deep to be read back from a ledger (`avow.ledger_limit_exceeded`).
+
+`0.6.0` and older write such a receipt down, and after that `avow ledger verify` fails for good,
+because nothing takes an entry out of a ledger. If that happened to you, keep the old ledger, start a
+new one, and append the receipts that still check out.
+
+Two things `append` can't tell you. It doesn't know which key you trust, so the first receipt in a
+ledger may come from any key. And it reads only the last line. If someone changes an older line,
+`avow ledger verify` finds it, and `append` doesn't.
+
+A ledger holds at most 100,000 entries and 64 MiB. A line holds at most 64 KiB, and a record nested
+at most 198 levels deep, which is one less than elsewhere. An append waits five seconds for the lock;
+in Python you can change that. `avow ledger verify` fails if a file is missing or isn't a plain file,
+if a line is damaged or incomplete, if a signature or a link is wrong, or if the ledger doesn't end
+at the head.
 
 ## Ledger recovery
 
