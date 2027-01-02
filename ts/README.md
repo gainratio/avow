@@ -55,9 +55,8 @@ Python to read, and a receipt with a missing, unknown or mistyped field. Each ra
 with the code `avow.input.invalid`, and the message names the field. Don't use a receipt that was
 refused. Ask the sender for a new one.
 
-`avow verify` refuses the same files. It prints the same codes too, except when the record holds
-`NaN`, an infinity or broken Unicode: there, one of the two says `avow.input.invalid` and the other
-`avow.canonicalization_failed`.
+`avow verify` refuses the same files. It prints the same codes too, except that the codes can differ
+when the record holds `NaN`, an infinity or broken Unicode.
 
 On `0.5.3`, which doesn't have `parseReceipt`, show people `receipt.payload`, the copy that was
 checked, never the text you received. `0.5.3` also accepts a receipt with an extra field next to the

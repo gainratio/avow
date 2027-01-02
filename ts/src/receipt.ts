@@ -171,9 +171,8 @@ function requireWholeReceipt(
  * `ReceiptSchemaMismatch` if it names a schema other than `avow.receipt/v1`.
  * It checks no signature, so pass the result to `verifySignature`.
  *
- * `avow verify` prints the same codes for the same files, except when the record
- * holds `NaN`, an infinity or broken Unicode. Both refuse those too, but one says
- * `avow.input.invalid` and the other `avow.canonicalization_failed`.
+ * `avow verify` refuses the same files with the same codes, except that the codes
+ * can differ when the record holds `NaN`, an infinity or broken Unicode.
  */
 export function parseReceipt(text: string): SignedReceipt<JsonValue> {
   const receipt = parseJsonText(text);
