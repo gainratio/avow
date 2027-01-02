@@ -98,6 +98,16 @@ def test_should_prefer_checkout_over_unrelated_avow_on_path(tmp_path: Path) -> N
     assert not (tmp_path / "fake-used").exists()
 
 
+def test_should_run_while_another_python_environment_is_active(tmp_path: Path) -> None:
+    # Given a reader whose shell still has another project's environment active
+    environment = _example_environment(Path(".venv"), tmp_path / "artifacts")
+    environment["VIRTUAL_ENV"] = str(tmp_path / "other-project")
+    # When the source-checkout example runs
+    result = _run_example(Path("examples"), environment)
+    # Then uv's remark about that environment doesn't get in the way
+    assert (result.returncode, result.stdout, result.stderr) == (0, _EXPECTED_OUTPUT, "")
+
+
 def _write_fake_avow(command: Path, marker: Path) -> None:
     command.write_text(f"#!/bin/sh\ntouch '{marker}'\nexit 99\n", encoding="utf-8")
     command.chmod(0o755)
