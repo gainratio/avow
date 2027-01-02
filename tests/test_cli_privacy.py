@@ -7,6 +7,7 @@ import re
 import subprocess
 from importlib.metadata import version
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 from test_cli import _build_and_install, cli_extra
@@ -14,8 +15,7 @@ from typer.testing import CliRunner
 
 import avow.ledger as ledger_module
 from avow.cli import app
-from avow.errors import LedgerHeadWriteFailed
-from avow.ledger import EMPTY_HEAD, save_head
+from avow.ledger import EMPTY_HEAD, read_head, save_head
 
 _SENTINEL = "harish.private@example.invalid"
 _RUNNER = CliRunner()
@@ -61,10 +61,6 @@ def _assert_error(result: subprocess.CompletedProcess[str], code: str) -> None:
     assert "Traceback" not in result.stderr
 
 
-def _raise_head_write_failure(*args: object, **kwargs: object) -> None:
-    raise LedgerHeadWriteFailed(_SENTINEL)
-
-
 def _assert_recovery(result: object) -> None:
     assert result.exit_code == 3
     assert result.stdout == ""
@@ -83,14 +79,6 @@ def _prepare_old_head(path: Path, exists: bool) -> bytes | None:
     if exists:
         save_head(EMPTY_HEAD, path=path)
     return path.read_bytes() if path.exists() else None
-
-
-def _invoke_failed_head_install(monkeypatch: pytest.MonkeyPatch) -> tuple[object, bytes]:
-    original = ledger_module.save_head
-    monkeypatch.setattr(ledger_module, "save_head", _raise_head_write_failure)
-    result = _RUNNER.invoke(app, list(_run_append_args("receipt.json")))
-    monkeypatch.setattr(ledger_module, "save_head", original)
-    return result, Path("evidence.jsonl").read_bytes()
 
 
 def test_should_import_with_supported_typer_floor(floor_avow: Path, tmp_path: Path) -> None:
@@ -375,7 +363,7 @@ def test_should_honour_legacy_ledger_file_lock(installed_avow: Path, tmp_path: P
 
 
 @pytest.mark.parametrize("existing_head", [False, True])
-def test_should_surface_recovery_after_durable_append_when_head_write_fails(
+def test_should_change_neither_file_when_the_new_head_cannot_be_put_in_place(
     installed_avow: Path,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
@@ -386,15 +374,33 @@ def test_should_surface_recovery_after_durable_append_when_head_write_fails(
     head = tmp_path / "evidence.head"
     old_head = _prepare_old_head(head, existing_head)
     monkeypatch.chdir(tmp_path)
-    # When the real append commits but head installation fails
-    first, advanced = _invoke_failed_head_install(monkeypatch)
-    ledger = Path("evidence.jsonl")
-    second = _RUNNER.invoke(app, list(_run_append_args("receipt.json")))
-    # Then both calls require recovery and the second preserves the durable history
-    _assert_recovery(first)
-    _assert_recovery(second)
-    assert advanced and ledger.read_bytes() == advanced
+    # When the disk refuses to put the new pin in place
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "replace", Mock(side_effect=OSError(_SENTINEL)))
+        first = _RUNNER.invoke(app, list(_run_append_args("receipt.json")))
+    # Then one stable code says so, and both files are as they were.
+    # This inverts a test that wanted the entry to stay, which stopped every later append.
+    assert (first.exit_code, first.stdout, first.stderr) == (2, "", "avow.file.error\n")
+    assert Path("evidence.jsonl").read_bytes() == b""
     assert (head.read_bytes() if head.exists() else None) == old_head
+    # And once the fault clears, the same append works
+    assert _RUNNER.invoke(app, list(_run_append_args("receipt.json"))).exit_code == 0
+
+
+def test_should_surface_recovery_when_the_new_head_is_in_place_but_cannot_be_flushed(
+    installed_avow: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # Given valid evidence, and a disk that flushes the new entry but not the new pin
+    _signed_evidence(installed_avow, tmp_path)
+    monkeypatch.chdir(tmp_path)
+    flush = Mock(side_effect=[None, OSError(_SENTINEL)])
+    # When the receipt is appended
+    with monkeypatch.context() as patch:
+        patch.setattr(ledger_module, "sync_directory", flush)
+        result = _RUNNER.invoke(app, list(_run_append_args("receipt.json")))
+    # Then the operator is told to look, and the entry that the pin counts is still there
+    _assert_recovery(result)
+    assert read_head(Path("evidence.head")) == ledger_module.current_head(Path("evidence.jsonl"))
 
 
 def _run_append_args(receipt: str) -> tuple[str, ...]:

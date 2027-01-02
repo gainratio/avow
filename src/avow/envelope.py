@@ -150,19 +150,19 @@ def _require_frozen(payload: BaseModel) -> None:
         raise SubjectNotFrozen("Pydantic subjects must set model_config frozen=True")
 
 
-def _is_deeper_than(levels: int, value: object) -> bool:
+def is_deeper_than(levels: int, value: object) -> bool:
     """Whether anything in ``value`` sits inside more than ``levels`` lists and objects."""
     if levels < 0:
         return True
     if isinstance(value, dict):
         value = list(value.values())
-    return isinstance(value, list) and any(_is_deeper_than(levels - 1, item) for item in value)
+    return isinstance(value, list) and any(is_deeper_than(levels - 1, item) for item in value)
 
 
 def _validated_json(payload: object) -> JsonValue:
     """Validate and detach one value in the closed JSON data model."""
     candidate = dict(payload) if isinstance(payload, Mapping) else payload
-    if _is_deeper_than(MAX_RECORD_DEPTH, candidate):
+    if is_deeper_than(MAX_RECORD_DEPTH, candidate):
         raise CanonicalizationFailed(f"payload is nested more than {MAX_RECORD_DEPTH} levels deep")
     try:
         validated = _JSON_ADAPTER.validate_python(candidate, strict=True)

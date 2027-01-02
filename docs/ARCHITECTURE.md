@@ -134,7 +134,8 @@ gitignored here and must never be committed; share only the `.pub` file.
   signature, unknown receipt schema) raises a typed error with a stable `avow.*` code
   and never returns a partial result. `avow sign` refuses a private key file that other
   users can read (`avow.key_permissions_insecure`), and `avow ledger append` stops with
-  `avow.ledger_recovery_required` when the ledger and its head file disagree.
+  `avow.ledger_recovery_required` when the ledger and its head file disagree. From `0.7.0` on,
+  it also refuses a receipt that would make the ledger fail its check.
 - **Not protected:** the truth or freshness of the record; a different version signed later by
   whoever holds the private key; replay of a valid receipt;
   confidentiality (the record is plain text); a private key someone else has read (it is
@@ -270,8 +271,9 @@ alias. Its TypeScript half refuses malformed receipts with a fixed code, needs N
 repository and not on npm yet.
 
 **In this repository, for `0.7.0`:** the fixes for the [known problems](../SECURITY.md#known-problems),
-`parseReceipt` in TypeScript, and one limit for nested records. The [changelog](../CHANGELOG.md) has
-the whole list.
+`parseReceipt` in TypeScript, one limit for nested records, and [an append that refuses a bad receipt
+and cleans up after a full disk](OPERATIONS.md#append-transaction). The [changelog](../CHANGELOG.md)
+has the whole list.
 
 **Not shipped:** KMS or HSM support for signing keys. Replay protection stays with the
 caller by design; see

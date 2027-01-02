@@ -118,18 +118,21 @@ describe("ReceiptBadge fails closed and trusts the injected verify", () => {
 });
 
 describe("ReceiptBadge fails closed on malformed receipts", () => {
-  it("shows NOT-verified for a null receipt instead of throwing", async () => {
-    render(
-      <ReceiptBadge
-        receipt={null as unknown as SignedReceipt<typeof payload>}
-        expectedPublicKey={signerKey}
-      />,
-    );
-    await waitFor(() =>
-      expect(status().getAttribute("data-status")).toBe("invalid"),
-    );
-    expect(status().textContent).toMatch(/not verified/i);
-  });
+  it.each([null, undefined])(
+    "shows NOT-verified for a receipt that is %s instead of throwing",
+    async (missing) => {
+      render(
+        <ReceiptBadge
+          receipt={missing as unknown as SignedReceipt<typeof payload>}
+          expectedPublicKey={signerKey}
+        />,
+      );
+      await waitFor(() =>
+        expect(status().getAttribute("data-status")).toBe("invalid"),
+      );
+      expect(status().textContent).toMatch(/not verified/i);
+    },
+  );
 
   it("shows NOT-verified when the embedded key is not a string", async () => {
     const malformed = {

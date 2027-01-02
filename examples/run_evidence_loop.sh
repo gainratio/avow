@@ -3,7 +3,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 if command -v uv >/dev/null 2>&1 && [[ -f "$SCRIPT_DIR/../pyproject.toml" ]]; then
-  AVOW=(uv run --project "$SCRIPT_DIR/.." avow)
+  AVOW=(uv run --quiet --project "$SCRIPT_DIR/.." avow)
 elif command -v avow >/dev/null 2>&1; then
   AVOW=(avow)
 else

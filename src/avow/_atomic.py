@@ -33,8 +33,8 @@ def stage_bytes(data: bytes, *, path: Path, mode: int = OWNER_ONLY) -> Path:
     staged = Path(name)
     try:
         _write_descriptor(descriptor, data, mode)
-    except OSError:
-        staged.unlink(missing_ok=True)
+    except BaseException:  # Ctrl-C too
+        discard_staged(staged)
         raise
     return staged
 

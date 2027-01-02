@@ -6,6 +6,12 @@ released from `receipt-ui-vX.Y.Z` tags.
 
 ## [Unreleased]
 
+### Fixed
+
+- **"Verified" no longer stays on the screen when the receipt changes.** If your app replaced a
+  receipt, the old verdict was drawn once next to the new record, before the check ran. Now it says
+  _Verifying…_ until the new receipt has its own verdict. The same goes for a new key or `verify`.
+
 ## [0.3.1]
 
 ### Changed

@@ -19,6 +19,9 @@ field) — reads as not-verified and never throws out of the component. Status i
 conveyed by icon **and** text (never color alone) inside an ARIA `role="status"`
 live region.
 
+npm has `0.3.0` (checked 1 January 2027). That version still crashes on a receipt that is null or has
+no `public_key`. `0.3.1`, which this folder holds, isn't published yet.
+
 ## Install
 
 ```sh
@@ -69,7 +72,9 @@ and renders just the one-line verdict; `ReceiptPanel` adds the envelope metadata
 (algorithm, shortened signer key, payload hash, signature) and the payload body.
 
 The verdict lives in the `useReceiptVerification` hook if you want to build your
-own presentation; `StatusPill` is the standalone verdict chip.
+own presentation; `StatusPill` is the standalone verdict chip. If you pass your own
+`verify`, define it outside your component. A new function on every render starts the
+check again every time, and it never ends.
 
 ## Localize
 

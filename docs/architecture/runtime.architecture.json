@@ -175,7 +175,7 @@
       "title": "Explicit limits",
       "items": [
         "Signing proves who signed unchanged bytes, not truth, freshness, or fairness",
-        "Replay defense requires caller state or the optional Python ledger"
+        "Replay protection is up to the caller: an old receipt still passes, and a ledger takes it twice"
       ]
     }
   ]

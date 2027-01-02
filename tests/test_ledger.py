@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import fcntl
-import inspect
 import json
 import multiprocessing
 import os
@@ -27,8 +26,8 @@ from avow.errors import (
 from avow.ledger import (
     EMPTY_HEAD,
     GENESIS_HASH,
+    LedgerEntry,
     LedgerHead,
-    _append_and_save_head_with_install,
     _decode_entry_line,
     _decode_last_line,
     _same_parent,
@@ -163,10 +162,6 @@ def test_resubmitting_one_signed_receipt_creates_a_new_valid_ledger_entry(
     assert _verify(ledger, head) == (receipt, receipt)
 
 
-def test_public_combined_append_signature_has_no_cli_install_callback() -> None:
-    assert "install" not in inspect.signature(append_and_save_head).parameters
-
-
 def test_should_serialize_ledger_and_saved_head_across_real_processes(
     tmp_path: Path,
 ) -> None:
@@ -219,18 +214,10 @@ def test_cli_transaction_honours_the_legacy_data_file_lock(tmp_path: Path) -> No
     holder = context.Process(target=_hold_ledger_lock, args=(ledger, ready, release))
     holder.start()
     assert ready.wait(timeout=5)
-    installed: list[bool] = []
-    # When the 0.4.1 CLI transaction attempts to extend that same ledger
+    # When the CLI transaction attempts to extend that same ledger
     with pytest.raises(LedgerLockTimeout):
-        _append_and_save_head_with_install(
-            _receipt(0.1),
-            path=ledger,
-            head_path=pin,
-            lock_timeout_seconds=0.05,
-            install=lambda: installed.append(True),
-        )
-    # Then it times out before output installation rather than splitting protocols
-    assert installed == []
+        append_and_save_head(_receipt(0.1), path=ledger, head_path=pin, lock_timeout_seconds=0.05)
+    # Then it times out before it writes rather than splitting protocols
     assert ledger.read_bytes() == b""
     release.set()
     holder.join(timeout=5)
@@ -688,8 +675,8 @@ def test_should_reject_a_rehashed_tampered_entry_without_the_signing_key(
             "payload_hash": payload_digest(forged_payload),
         }
     )
-    _rewrite(path, [])
-    append(forged, path=path)
+    entry = LedgerEntry(seq=0, prev_hash=GENESIS_HASH, receipt=forged.model_dump(mode="json"))
+    _rewrite(path, [entry.model_dump_json()])
     # Then integrity verification REJECTS it even with the chain rebuilt around it and
     # the head recomputed: the Ed25519 signature no longer matches the payload, and a
     # recomputed hash cannot launder a forged entry past the pinned key.
@@ -902,37 +889,49 @@ def test_should_round_trip_a_pinned_head_through_a_file(tmp_path: Path) -> None:
     assert len(_verify(path, read_head(pin))) == 2
 
 
-def test_should_keep_old_pin_and_fail_closed_when_atomic_head_replace_fails(
+def test_should_change_neither_file_when_the_new_pin_cannot_be_renamed_into_place(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Given a valid one-entry ledger and pin, and a filesystem that refuses replacement
-    ledger = tmp_path / "ledger.jsonl"
-    pin = tmp_path / "ledger.head"
-    first = append_and_save_head(_receipt(0.1), path=ledger, head_path=pin)
+    # Given a valid one-entry ledger and pin, and a filesystem that refuses replacement,
+    # as a full APFS disk does
+    ledger, pin = tmp_path / "ledger.jsonl", tmp_path / "ledger.head"
+    append_and_save_head(_receipt(0.1), path=ledger, head_path=pin)
+    before = ledger.read_bytes(), pin.read_bytes()
 
     def refuse_replace(source: Path, target: Path) -> None:
         raise OSError("staged replacement failure")
 
     monkeypatch.setattr(os, "replace", refuse_replace)
-    # When the next durable append cannot atomically replace the convenience pin
-    with pytest.raises(LedgerHeadWriteFailed, match="ledger head"):
+    # When the next append cannot put its pin in place
+    with pytest.raises(OSError, match="staged replacement failure"):
         append_and_save_head(_receipt(0.2), path=ledger, head_path=pin)
-    # Then the old pin remains complete, temporary files are cleaned, and verification
-    # fails closed against it instead of blessing a truncated version of the history
-    assert read_head(pin) == first
-    assert sorted(path.name for path in tmp_path.iterdir()) == [
-        "ledger.head",
-        "ledger.jsonl",
-    ]
-    with pytest.raises(LedgerIntegrityError):
-        _verify(ledger, read_head(pin))
-    # Once the simulated fault clears, a later append still cannot absorb the unknown
-    # durable entry into a fresh convenience pin.
-    monkeypatch.undo()
-    before = ledger.read_bytes(), pin.read_bytes()
-    with pytest.raises(LedgerRecoveryRequired):
-        append_and_save_head(_receipt(0.3), path=ledger, head_path=pin)
+    # Then the entry is gone again, the old pin still fits, and no temporary file is left.
+    # This inverts a test that wanted the entry to stay, which stopped every later append.
     assert (ledger.read_bytes(), pin.read_bytes()) == before
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["ledger.head", "ledger.jsonl"]
+    # And once the fault clears, the same append works
+    monkeypatch.undo()
+    head = append_and_save_head(_receipt(0.2), path=ledger, head_path=pin)
+    assert _verify(ledger, head)[1].payload.value == 0.2
+
+
+def test_should_keep_an_entry_that_its_renamed_pin_already_names(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Given a pin in a folder of its own, which the filesystem refuses to flush
+    ledger, pin = tmp_path / "ledger.jsonl", tmp_path / "pins" / "ledger.head"
+    pin.parent.mkdir()
+
+    def refuse_to_flush_pins(folder: Path) -> None:
+        if folder == pin.parent:
+            raise OSError("folder flush failure")
+
+    monkeypatch.setattr(ledger_module, "sync_directory", refuse_to_flush_pins)
+    # When an append has renamed its pin into place but cannot make that durable
+    with pytest.raises(LedgerHeadWriteFailed):
+        append_and_save_head(_receipt(0.1), path=ledger, head_path=pin)
+    # Then the operator is told, and the entry stays, so that the two files still agree
+    assert len(_verify(ledger, read_head(pin))) == 1
 
 
 def test_should_refuse_to_absorb_an_unacknowledged_append_into_a_later_pin(
@@ -992,14 +991,14 @@ def test_should_clean_staged_head_and_preserve_pin_when_file_sync_fails(
 def test_should_fail_closed_when_the_pinned_head_is_missing_or_unusable(
     tmp_path: Path,
 ) -> None:
-    # Given no pin at all, and a pin whose contents are not a head
-    junk = tmp_path / "junk.head"
+    # Given no pin at all, a pin whose contents are not a head, and one that isn't even text
+    junk, noise = tmp_path / "junk.head", tmp_path / "noise.head"
     junk.write_text("not a head", encoding="utf-8")
-    # Then reading either fails closed rather than falling back to the file's own head
-    with pytest.raises(LedgerHeadUnreadable):
-        read_head(tmp_path / "absent.head")
-    with pytest.raises(LedgerHeadUnreadable):
-        read_head(junk)
+    noise.write_bytes(b"\xff\xfe")
+    # Then reading any of them fails closed rather than falling back to the file's own head
+    for pin in (tmp_path / "absent.head", junk, noise):
+        with pytest.raises(LedgerHeadUnreadable):
+            read_head(pin)
 
 
 def test_current_head_reports_what_the_file_claims_including_when_empty(

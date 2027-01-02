@@ -7,7 +7,7 @@ here was run from a fresh clone; the times are from an Apple Silicon laptop.
 
 | Tool | Version | How to get it |
 | --- | --- | --- |
-| Python | 3.12 or newer (CI uses 3.13) | `uv` installs it for you |
+| Python | 3.12 or newer (CI uses 3.12, 3.13 and 3.15) | `uv` installs it for you |
 | [`uv`](https://docs.astral.sh/uv/) | any recent | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
 | Bash | any | ships with macOS and Linux |
 | Node.js | 22.x (22.22.2 or newer), only for the TypeScript package | `nvm install 22` |
@@ -148,8 +148,8 @@ A typical small change: make canonical JSON reject a new kind of value, with a t
 - Branch from `main` with a short prefix: `fix/...`, `docs/...`, `feat/...`, or
   `release/...`.
 - Keep one change per pull request, with its tests in the same commit.
-- CI runs the Python check on 3.13, the TypeScript check on Node 22.22.2, the Python
-  release benchmark budgets, vector parity, tamper and mutation checks, the
+- CI runs the Python check on 3.12, 3.13 and 3.15, the TypeScript check on Node 22.22.2, the
+  Python release benchmark budgets, vector parity, tamper and mutation checks, the
   installed-wheel example, and artifact builds. All must pass.
 - Reviewers look for: a test that fails without your change, no change to the receipt
   format unless it is versioned, stable error codes (callers depend on them), and docs

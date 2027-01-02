@@ -2,7 +2,8 @@
 
 Each line is one ``LedgerEntry``: a ``SignedReceipt`` of some subject ``S``, plus the
 two fields that make the log a *log* — its sequence number and the hash of the entry
-before it. Writes are ``O_APPEND`` under a lock, so appending never rewrites history.
+before it. Writes are ``O_APPEND`` under a lock, so appending never rewrites history, and
+an append that fails takes out only what it wrote itself.
 
 Two independent checks, because they answer two different questions:
 
@@ -10,7 +11,8 @@ Two independent checks, because they answer two different questions:
   Ed25519 signature against a pinned public key. This answers "is this line genuine?"
   with the signer's *public* key alone, never the secret seed. A hash-only check would
   be fooled by an adversary who edits a payload and recomputes its (public) content
-  hash; the detached signature is the thing they cannot forge.
+  hash; the detached signature is the thing they cannot forge. ``append`` makes this
+  check before it writes, because nothing takes a finished entry out again.
 * **Across entries** — the chain walk. Every entry's ``prev_hash`` must equal the hash
   of the entry before it and its ``seq`` must equal its position, so deleting,
   reordering, reinserting an encoded line or splicing in a foreign entry breaks a link.
@@ -48,10 +50,11 @@ import stat
 import sys
 import tempfile
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from contextlib import contextmanager
+from io import FileIO
 from pathlib import Path
-from typing import BinaryIO, TextIO
+from typing import BinaryIO
 
 if sys.platform == "win32":  # pragma: no cover - exercised on Windows
     import msvcrt
@@ -60,10 +63,21 @@ else:
 
 from pydantic import ConfigDict, ValidationError
 
-from avow._atomic import sync_directory
+from avow._atomic import (
+    atomic_write_bytes,
+    discard_staged,
+    stage_bytes,
+    sync_directory,
+)
 from avow._json_text import JsonTextModel
 from avow.canonical import JsonValue, content_hash
-from avow.envelope import SignedReceipt, Subject, payload_digest
+from avow.envelope import (
+    MAX_RECORD_DEPTH,
+    SignedReceipt,
+    Subject,
+    is_deeper_than,
+    payload_digest,
+)
 from avow.errors import (
     LedgerConfigurationInvalid,
     LedgerEntryMalformed,
@@ -125,9 +139,11 @@ def entry_hash(entry: LedgerEntry) -> str:
     return content_hash(entry.model_dump(mode="json"))
 
 
-def _head_after(entry: LedgerEntry) -> LedgerHead:
-    """The head a ledger has once ``entry`` is its last line."""
-    return LedgerHead(count=entry.seq + 1, head_hash=entry_hash(entry))
+def _head_after(last: LedgerEntry | None) -> LedgerHead:
+    """The head of a ledger whose last line is ``last``, or of one without a line."""
+    if last is None:
+        return EMPTY_HEAD
+    return LedgerHead(count=last.seq + 1, head_hash=entry_hash(last))
 
 
 def _link_onto[S: Subject](head: LedgerHead, receipt: SignedReceipt[S]) -> LedgerEntry:
@@ -188,21 +204,21 @@ def _decode_last_line(tail: bytes, *, truncated: bool) -> str:
     return _decode_entry_line(content.rsplit(b"\n", maxsplit=1)[-1])
 
 
-def _last_line(handle: TextIO) -> str | None:
+def _last_line(handle: FileIO) -> str | None:
     """Read only the bounded tail needed to recover the current entry."""
     size = os.fstat(handle.fileno()).st_size
     _require_ledger_size(size)
     if size == 0:
         return None
     length = min(size, MAX_LEDGER_LINE_BYTES + 2)
-    tail = os.pread(handle.fileno(), length, size - length)
-    return _decode_last_line(tail, truncated=size > length)
+    handle.seek(size - length)
+    return _decode_last_line(handle.read(length), truncated=size > length)
 
 
-def _current_locked_head(handle: TextIO) -> LedgerHead:
-    """Recover the untrusted current head in O(one bounded line)."""
+def _last_entry(handle: FileIO) -> LedgerEntry | None:
+    """Recover the untrusted last entry in O(one bounded line)."""
     line = _last_line(handle)
-    return EMPTY_HEAD if line is None else _head_after(_parse_entry(line))
+    return None if line is None else _parse_entry(line)
 
 
 def _try_lock(descriptor: int) -> None:
@@ -261,10 +277,13 @@ def _require_bounded_timeout(timeout_seconds: float) -> None:
 
 
 @contextmanager
-def _locked_ledger(path: Path, timeout_seconds: float) -> Iterator[TextIO]:
-    """Open and lock the ledger file using the protocol shipped before 0.4.1."""
+def _locked_ledger(path: Path, timeout_seconds: float) -> Iterator[FileIO]:
+    """Open and lock the ledger file using the protocol shipped before 0.4.1.
+
+    The file has no buffer. One would keep the rest of an entry that did not fit, and write it
+    when the file is closed, after the ledger has been cut back."""
     _require_bounded_timeout(timeout_seconds)
-    with path.open("a+", encoding="utf-8") as handle:
+    with path.open("a+b", buffering=0) as handle:
         _acquire_lock(handle.fileno(), timeout_seconds)
         try:
             yield handle
@@ -273,28 +292,54 @@ def _locked_ledger(path: Path, timeout_seconds: float) -> Iterator[TextIO]:
 
 
 def _prepare_append[S: Subject](
-    receipt: SignedReceipt[S], current: LedgerHead, size: int
-) -> tuple[LedgerEntry, bytes]:
-    """Validate and encode an append before any transaction artifact is installed."""
-    entry = _link_onto(current, receipt)
+    receipt: SignedReceipt[S], last: LedgerEntry | None, size: int
+) -> tuple[bytes, LedgerHead]:
+    """Encode the entry after ``last``, and refuse one that would spoil the ledger."""
+    entry = _link_onto(_head_after(last), receipt)
+    _require_genuine(entry, last)
     encoded = (entry.model_dump_json() + "\n").encode()
-    _require_append_limits(size, current, encoded)
-    return entry, encoded
+    _require_append_limits(size, entry, encoded)
+    return encoded, _head_after(entry)
 
 
-def _commit_append(entry: LedgerEntry, encoded: bytes, handle: TextIO, path: Path) -> LedgerHead:
+def _require_genuine(entry: LedgerEntry, last: LedgerEntry | None) -> None:
+    """Refuse an entry that ``verify_ledger`` would refuse, whichever key it pins.
+
+    It pins one key for the whole ledger. So the first receipt may bring any key, and every
+    later one needs the key of the receipt before it."""
+    receipt = _entry_receipt(entry, SignedReceipt[JsonValue])
+    neighbour = receipt if last is None else _entry_receipt(last, SignedReceipt[JsonValue])
+    verify_receipt(receipt, expected_public_key=neighbour.public_key)
+
+
+def _write_entry(encoded: bytes, handle: FileIO, path: Path) -> None:
     """Append and durably flush one fully prepared entry under the caller's lock."""
-    handle.buffer.write(encoded)
-    handle.flush()
+    rest = memoryview(encoded)
+    while rest:  # a nearly full disk takes only part of it at once
+        rest = rest[handle.write(rest) :]
     os.fsync(handle.fileno())
     sync_directory(path.parent)
-    return _head_after(entry)
 
 
-def _require_append_limits(size: int, head: LedgerHead, encoded: bytes) -> None:
+def _cut_back(handle: FileIO, size: int) -> None:
+    """Take out an entry that could not be finished, such as on a full disk.
+
+    Half an entry stops every later command, and so does one that its pin doesn't count. The
+    caller holds the lock, so what is cut off is its own."""
+    try:
+        handle.truncate(size)
+        os.fsync(handle.fileno())
+    except OSError as exc:
+        raise LedgerRecoveryRequired("an unfinished entry could not be taken out") from exc
+
+
+def _require_append_limits(size: int, entry: LedgerEntry, encoded: bytes) -> None:
     """Reject any append that would cross a declared support ceiling."""
-    if head.count >= MAX_LEDGER_ENTRIES:
+    if entry.seq >= MAX_LEDGER_ENTRIES:
         raise LedgerLimitExceeded(f"ledger exceeds {MAX_LEDGER_ENTRIES} entries")
+    # The entry around a receipt is one level more, as the receipt around a record is.
+    if is_deeper_than(MAX_RECORD_DEPTH, entry.receipt):
+        raise LedgerLimitExceeded(f"receipt is nested more than {MAX_RECORD_DEPTH} levels deep")
     if len(encoded) > MAX_LEDGER_LINE_BYTES:
         raise LedgerLimitExceeded(f"ledger line exceeds {MAX_LEDGER_LINE_BYTES} bytes")
     if size + len(encoded) > MAX_LEDGER_BYTES:
@@ -307,11 +352,16 @@ def append[S: Subject](
     path: Path,
     lock_timeout_seconds: float = DEFAULT_LOCK_TIMEOUT_SECONDS,
 ) -> LedgerHead:
-    """Durably append under a bounded lock and return the head to pin externally."""
+    """Durably append a genuine receipt under a bounded lock; return the head to pin externally."""
     with _locked_ledger(path, lock_timeout_seconds) as handle:
-        current = _current_locked_head(handle)
-        entry, encoded = _prepare_append(receipt, current, os.fstat(handle.fileno()).st_size)
-        return _commit_append(entry, encoded, handle, path)
+        size = os.fstat(handle.fileno()).st_size
+        encoded, head = _prepare_append(receipt, _last_entry(handle), size)
+        try:
+            _write_entry(encoded, handle, path)
+        except BaseException:
+            _cut_back(handle, size)
+            raise
+        return head
 
 
 def _regular_file_size(handle: BinaryIO, path: Path) -> int:
@@ -395,7 +445,7 @@ def current_head(path: Path) -> LedgerHead:
     chain over it. Verification must still reject that, because it is checked against
     the head the operator pinned earlier, not against the file's own arithmetic."""
     entries = read_entries(path)
-    return _head_after(entries[-1]) if entries else EMPTY_HEAD
+    return _head_after(entries[-1] if entries else None)
 
 
 def _require_link(entry: LedgerEntry, position: int, prev_hash: str) -> None:
@@ -466,28 +516,17 @@ def verify_ledger[S: Subject](
     )
 
 
-def _stage_head(head: LedgerHead, path: Path) -> Path:
-    """Write and sync a complete head in the destination directory."""
-    descriptor, name = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
-    try:
-        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
-            handle.write(head.model_dump_json() + "\n")
-            handle.flush()
-            os.fsync(handle.fileno())
-    except OSError:
-        Path(name).unlink(missing_ok=True)
-        raise
-    return Path(name)
+def _head_bytes(head: LedgerHead) -> bytes:
+    """Encode a head the way :func:`read_head` reads it."""
+    return (head.model_dump_json() + "\n").encode()
 
 
-def _install_head(head: LedgerHead, path: Path) -> None:
-    """Atomically install a staged head, cleaning up on every failure."""
-    staged = _stage_head(head, path)
+@contextmanager
+def _coded_head_failure(path: Path) -> Iterator[None]:
+    """Say that the head is what could not be written, not the ledger."""
     try:
-        os.replace(staged, path)
-        sync_directory(path.parent)
+        yield
     except OSError as exc:
-        staged.unlink(missing_ok=True)
         raise LedgerHeadWriteFailed(f"could not durably write ledger head: {path}") from exc
 
 
@@ -496,10 +535,8 @@ def save_head(head: LedgerHead, *, path: Path) -> None:
 
     Writing it *next to the ledger* is a convenience for copying it elsewhere, never a
     control: anyone who can rewrite the ledger can rewrite a file beside it."""
-    try:
-        _install_head(head, path)
-    except OSError as exc:
-        raise LedgerHeadWriteFailed(f"could not durably write ledger head: {path}") from exc
+    with _coded_head_failure(path):
+        atomic_write_bytes(_head_bytes(head), path=path)
 
 
 def _same_parent(left: Path, right: Path) -> bool:
@@ -573,6 +610,14 @@ def _require_current_pin(current: LedgerHead, path: Path) -> None:
         raise LedgerRecoveryRequired("ledger head requires operator recovery")
 
 
+def _is_pinned(head: LedgerHead, path: Path) -> bool:
+    """Whether ``head`` is the pin in place. One that can't be read, as on a lost disk, isn't."""
+    try:
+        return read_head(path) == head
+    except LedgerHeadUnreadable:
+        return False
+
+
 def append_and_save_head[S: Subject](
     receipt: SignedReceipt[S],
     *,
@@ -580,58 +625,52 @@ def append_and_save_head[S: Subject](
     head_path: Path,
     lock_timeout_seconds: float = DEFAULT_LOCK_TIMEOUT_SECONDS,
 ) -> LedgerHead:
-    """Append and save a matching pin, or require recovery, under one bounded lock."""
-    return _append_and_save_head_with_install(
-        receipt,
-        path=path,
-        head_path=head_path,
-        lock_timeout_seconds=lock_timeout_seconds,
-    )
-
-
-def _append_and_save_head_with_install[S: Subject](
-    receipt: SignedReceipt[S],
-    *,
-    path: Path,
-    head_path: Path,
-    lock_timeout_seconds: float = DEFAULT_LOCK_TIMEOUT_SECONDS,
-    install: Callable[[], None] | None = None,
-) -> LedgerHead:
-    """Internal CLI transaction that installs one staged peer before append."""
+    """Append a genuine receipt and save its pin under one bounded lock, or change neither file."""
     require_distinct_paths((path, head_path))
     with _locked_ledger(path, lock_timeout_seconds) as handle:
         require_distinct_paths((path, head_path))
-        return _combined_existing(receipt, handle, path, head_path, install)
+        return _combined_existing(receipt, handle, path, head_path)
 
 
-def _run_install(install: Callable[[], None] | None) -> None:
-    """Install one prepared peer artifact at the transaction serialization point."""
-    if install is not None:
-        install()
+def _take_back(staged: Path, handle: FileIO, size: int) -> None:
+    """Delete a pin that was never put in place, and then take out its entry.
+
+    In this order, because a full APFS disk can't shorten the ledger before something is deleted."""
+    try:
+        discard_staged(staged)
+    finally:
+        _cut_back(handle, size)
 
 
-def _finish_combined(
-    entry: LedgerEntry, encoded: bytes, handle: TextIO, path: Path, pin: Path
-) -> LedgerHead:
-    """Commit the ledger entry followed by its convenience pin."""
-    head = _commit_append(entry, encoded, handle, path)
-    save_head(head, path=pin)
-    return head
+def _commit_with_pin(
+    encoded: bytes, head: LedgerHead, handle: FileIO, path: Path, pin: Path
+) -> None:
+    """Append the entry and rename its pin into place, or change neither file.
+
+    The pin is written out first, so only a crash or a kill right before the rename can part the
+    two. If the entry can't be taken out after an error, ``LedgerRecoveryRequired`` says so."""
+    size = os.fstat(handle.fileno()).st_size
+    staged = stage_bytes(_head_bytes(head), path=pin)
+    try:
+        _write_entry(encoded, handle, path)
+        os.replace(staged, pin)
+    except BaseException:
+        if not _is_pinned(head, pin):
+            _take_back(staged, handle, size)
+        raise
+    with _coded_head_failure(pin):
+        sync_directory(pin.parent)
 
 
 def _combined_existing[S: Subject](
-    receipt: SignedReceipt[S],
-    handle: TextIO,
-    path: Path,
-    pin: Path,
-    install: Callable[[], None] | None,
+    receipt: SignedReceipt[S], handle: FileIO, path: Path, pin: Path
 ) -> LedgerHead:
     """Commit against an existing ledger only after its current pin matches."""
-    current = _current_locked_head(handle)
-    _require_current_pin(current, pin)
-    entry, encoded = _prepare_append(receipt, current, os.fstat(handle.fileno()).st_size)
-    _run_install(install)
-    return _finish_combined(entry, encoded, handle, path, pin)
+    last = _last_entry(handle)
+    _require_current_pin(_head_after(last), pin)
+    encoded, head = _prepare_append(receipt, last, os.fstat(handle.fileno()).st_size)
+    _commit_with_pin(encoded, head, handle, path, pin)
+    return head
 
 
 def read_head(path: Path) -> LedgerHead:
@@ -641,5 +680,5 @@ def read_head(path: Path) -> LedgerHead:
     is a failure — never a licence to verify the ledger against itself."""
     try:
         return LedgerHead.model_validate_json(path.read_text(encoding="utf-8"))
-    except (OSError, ValidationError) as exc:
+    except (OSError, ValueError) as exc:  # unreadable, or not UTF-8, not JSON, not a head
         raise LedgerHeadUnreadable(f"pinned ledger head is unusable: {path}") from exc
