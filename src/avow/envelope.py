@@ -28,9 +28,14 @@ from pydantic import (
     SerializerFunctionWrapHandler,
     TypeAdapter,
     ValidationError,
+    ValidationInfo,
+    ValidatorFunctionWrapHandler,
+    field_validator,
     model_serializer,
     model_validator,
 )
+from pydantic import JsonValue as PydanticJsonValue
+from pydantic_core import PydanticCustomError
 
 from avow._json_text import JsonTextModel
 from avow.canonical import JsonValue, canonical_bytes, content_hash
@@ -55,6 +60,8 @@ LEGACY_RECEIPT_SCHEMA: Final = None
 _ACCEPTED_SCHEMAS: Final = (RECEIPT_SCHEMA, LEGACY_RECEIPT_SCHEMA)
 _SCHEMA_KEYS: Final = ("schema", "receipt_schema")
 _MISSING: Final = object()
+# The two names for "any JSON". Pydantic hands such a record over exactly as it arrived.
+_ANY_RECORD: Final = (JsonValue, PydanticJsonValue)
 # How many lists and objects a value in a record may sit inside. Pydantic refuses to read JSON
 # text with more than 200, and the receipt around a record is one of them.
 MAX_RECORD_DEPTH: Final = 199
@@ -87,6 +94,18 @@ class SignedReceipt[SubjectT: Subject](JsonTextModel):
             raise ReceiptSchemaMismatch("receipt schema is missing or unsupported")
         return value
 
+    @field_validator("payload", mode="wrap")
+    @classmethod
+    def require_unchanged_record(
+        cls, arrived: JsonValue, handler: ValidatorFunctionWrapHandler, info: ValidationInfo
+    ) -> Subject:
+        """Refuse JSON text that the payload's own type would change before it is checked."""
+        if info.mode != "json" or cls.model_fields["payload"].annotation in _ANY_RECORD:
+            return handler(arrived)  # type: ignore[no-any-return]
+        payload: Subject = handler(copy.deepcopy(arrived))  # its validators may edit their input
+        _require_same_record(arrived, payload)
+        return payload
+
     @model_serializer(mode="wrap")
     def omit_legacy_schema(self, handler: SerializerFunctionWrapHandler) -> object:
         """Write a legacy receipt back without a schema key, exactly as 0.4.x sealed it."""
@@ -95,6 +114,34 @@ class SignedReceipt[SubjectT: Subject](JsonTextModel):
             for key in _SCHEMA_KEYS:
                 data.pop(key, None)
         return data
+
+
+def _json_forms(payload: Subject) -> list[JsonValue]:
+    """A payload as JSON: as it is signed, and with a model's aliases, as FastAPI writes it."""
+    if isinstance(payload, BaseModel):
+        return [payload.model_dump(mode="json", by_alias=by_alias) for by_alias in (None, True)]
+    return [payload]
+
+
+def _fields(record: JsonValue) -> set[tuple[str, bytes]]:
+    """Each field of a record in canonical form. A record without fields counts as one."""
+    named = record if isinstance(record, dict) else {"payload": record}
+    return {(name, canonical_bytes(value)) for name, value in named.items()}
+
+
+def _require_same_record(arrived: JsonValue, payload: Subject) -> None:
+    """Refuse a payload that dropped, filled in or converted something while it was read.
+
+    The signature is checked against the payload, so nobody would notice such a change."""
+    changes = min((_fields(arrived) ^ _fields(form) for form in _json_forms(payload)), key=len)
+    if changes:
+        fields = ", ".join(sorted({repr(name) for name, _ in changes}))
+        raise PydanticCustomError(
+            "record_changed",
+            "Reading this record as {type} changes {fields}. Check it as "
+            "SignedReceipt[JsonValue], then build {type} from receipt.payload",
+            {"type": type(payload).__name__, "fields": fields},
+        )
 
 
 def _require_frozen(payload: BaseModel) -> None:
