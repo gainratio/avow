@@ -40,6 +40,12 @@ All notable standalone Avow changes will be recorded here.
   mistyped field. Each raises the new `InputInvalid`, with the code that `avow verify` prints,
   `avow.input.invalid`.
 
+### Fixed
+
+- **Avow asks for pydantic `2.11` or newer.** It allowed `2.10`, and with that `avow sign` wrote a
+  receipt that `avow verify` refuses with `avow.input.invalid`. If you have such a receipt, rename its
+  field `receipt_schema` to `schema`. The signature doesn't cover that name, so it then verifies.
+
 ### Changed
 
 - **One limit for nested records in both languages.** A value may sit inside at most 199 lists and

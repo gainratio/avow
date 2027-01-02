@@ -89,11 +89,13 @@ def test_should_keep_cli_dependencies_out_of_the_core_install(built: tuple[Path,
     assert {f"{item}; extra == 'cli'" for item in cli_extra()} <= set(requires)
 
 
-def test_should_ask_for_a_pynacl_that_notices_every_odd_key(built: tuple[Path, Path]) -> None:
-    # Given the libraries that the wheel asks for
+def test_should_not_allow_libraries_that_give_wrong_receipts(built: tuple[Path, Path]) -> None:
+    # Given the libraries that the wheel asks for. CI never runs the oldest ones it allows.
     requires = _requires_dist(built[0])
-    # Then PyNaCl is at least the first version without CVE-2025-69277. An older one accepts the
-    # shared vector "odd_key_plus_order_2", and no test run here uses the oldest allowed versions.
+    # Then pydantic knows serialize_by_alias. With 2.10, "schema" is written as "receipt_schema",
+    # and Avow refuses its own receipt
+    assert "pydantic<3,>=2.11" in requires
+    # And PyNaCl has the fix for CVE-2025-69277. With 1.6.1, "odd_key_plus_order_2" is accepted
     assert "pynacl<2,>=1.6.2" in requires
 
 

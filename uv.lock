@@ -51,7 +51,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "pydantic", specifier = ">=2.10,<3" },
+    { name = "pydantic", specifier = ">=2.11,<3" },
     { name = "pynacl", specifier = ">=1.6.2,<2" },
     { name = "rfc8785", specifier = ">=0.1.4,<1" },
     { name = "typer", marker = "extra == 'cli'", specifier = ">=0.27.2" },

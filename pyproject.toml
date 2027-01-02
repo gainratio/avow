@@ -25,7 +25,8 @@ keywords = [
   "tamper-evident",
 ]
 dependencies = [
-  "pydantic>=2.10,<3",
+  # 2.10 doesn't know serialize_by_alias, so envelope.py would misname a receipt's "schema".
+  "pydantic>=2.11,<3",
   # Older ones let some altered public keys through the check in envelope.py (CVE-2025-69277).
   "pynacl>=1.6.2,<2",
   "rfc8785>=0.1.4,<1",
