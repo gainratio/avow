@@ -114,7 +114,7 @@ def test_should_reject_every_invalid_vector() -> None:
 
 
 def test_should_hold_every_shared_receipt_text() -> None:
-    assert len(_RECEIPT_TEXTS) == 51
+    assert len(_RECEIPT_TEXTS) == 55
 
 
 @pytest.mark.parametrize(

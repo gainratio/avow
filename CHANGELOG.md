@@ -29,6 +29,8 @@ All notable standalone Avow changes will be recorded here.
   signer could make a receipt that TypeScript accepts and Python refuses. Now both refuse it with
   `avow.signature_invalid`. Checking a receipt takes about twice as long as before, because this
   looks at the key and the signature more closely.
+- **Python refuses white space inside a signature or a public key.** It used to skip spaces and line
+  breaks there, and TypeScript didn't. A line break at the end of a key file is still fine.
 
 ### Added
 

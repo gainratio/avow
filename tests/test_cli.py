@@ -247,6 +247,21 @@ def test_should_reject_wrong_receipt_schema_with_typed_cli_code(
     )
 
 
+@pytest.mark.parametrize("space", [" ", "\n"])
+def test_should_refuse_a_public_key_file_with_white_space_inside(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, space: str
+) -> None:
+    # Given a genuine receipt, and its signer's public key with a space or a line break in it
+    monkeypatch.chdir(tmp_path)
+    _create_receipt()
+    key = Path("signing.key.pub").read_text(encoding="utf-8")
+    Path("spaced.pub").write_text(key[:2] + space + key[2:], encoding="utf-8")
+    # When the command verifies the receipt with that file
+    verify = ["verify", "--receipt", "receipt.json", "--public-key", "spaced.pub"]
+    # Then it says that the key is invalid
+    _assert_invocation_error(verify, "avow.key.invalid")
+
+
 def test_should_translate_expected_boundary_failures_without_details(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

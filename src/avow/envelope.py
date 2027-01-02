@@ -14,6 +14,7 @@ branches on its keys or meaning."""
 from __future__ import annotations
 
 import copy
+from binascii import unhexlify
 from collections.abc import Mapping
 from typing import Final, Literal, overload
 
@@ -212,7 +213,8 @@ def _require_honest_points(signature: bytes, public_key: bytes) -> None:
 def _check_signature_bytes(message: bytes, signature: str, public_key: str) -> None:
     """Translate malformed or invalid signature bytes to one coded failure."""
     try:
-        signed, key = bytes.fromhex(signature), bytes.fromhex(public_key)
+        # bytes.fromhex would skip white space, which the TypeScript half refuses.
+        signed, key = unhexlify(signature), unhexlify(public_key)
         VerifyKey(key).verify(message, signed)
         _require_honest_points(signed, key)
     except (ValueError, BadSignatureError) as exc:

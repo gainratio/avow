@@ -268,7 +268,7 @@ async function codeFor(text: string, publicKey: string): Promise<string> {
 
 describe("a receipt that arrives as text gets the answer of `avow verify`", () => {
   it("reads every text that the Python suite reads", () => {
-    expect(receiptTexts.length).toBe(51);
+    expect(receiptTexts.length).toBe(55);
   });
 
   it.each(receiptTexts)("$name: $code", async (vector) => {
@@ -321,6 +321,14 @@ describe("round-trip with a freshly generated key", () => {
     await expect(
       verifySignature(receipt, receipt.public_key.toUpperCase()),
     ).resolves.toBeUndefined();
+  });
+
+  it("refuses a key with a space in it, even if the receipt has the same", async () => {
+    const receipt = await signPayload("sealed", data.seed_hex);
+    const spaced = `${receipt.public_key.slice(0, 2)} ${receipt.public_key.slice(2)}`;
+    await expect(
+      verifySignature({ ...receipt, public_key: spaced }, spaced),
+    ).rejects.toMatchObject({ code: "avow.signature_invalid" });
   });
 
   it("rejects a valid-hash receipt whose signature is corrupted", async () => {

@@ -132,8 +132,8 @@ signature covers.
 Ed25519 libraries don't all agree on which signatures are valid, so Avow is stricter than some of
 them. The public key and the nonce (the first 32 bytes of the signature) must each be a multiple of
 the base point, not zero, and written in the one standard form. The signature must then fit the
-record. Anything else fails with `avow.signature_invalid`. The keys and signatures that Avow makes
-always pass.
+record. Anything else fails with `avow.signature_invalid`. So does white space inside the hex text.
+The keys and signatures that Avow makes always pass.
 
 Larger exact integers must be strings. NaN, positive/negative infinity, lone surrogate
 code points, non-string keys, functions, symbols, accessors, sparse arrays, cyclic

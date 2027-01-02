@@ -250,6 +250,14 @@ def test_should_verify_when_the_pinned_key_case_differs() -> None:
     assert result is None
 
 
+def test_should_refuse_a_key_with_a_space_even_if_the_receipt_has_the_same() -> None:
+    spaced = f"{_EXPECTED[:2]} {_EXPECTED[2:]}"
+    receipt = sign_payload(_payload(), SigningKey(_SEED)).model_copy(update={"public_key": spaced})
+
+    with pytest.raises(SignatureInvalid):
+        verify_signature(receipt, expected_public_key=spaced)
+
+
 def test_should_raise_payload_hash_mismatch_when_hash_is_tampered() -> None:
     receipt = sign_payload(_payload(), SigningKey(_SEED))
     tampered = receipt.model_copy(update={"payload_hash": "sha256:deadbeef"})

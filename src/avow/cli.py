@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from binascii import unhexlify
 from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated, Final
@@ -148,7 +149,7 @@ def sign(
 def _validated_public_key(path: Path) -> str:
     """Read and validate a pinned Ed25519 public key."""
     encoded = read_public_key(path)
-    VerifyKey(bytes.fromhex(encoded))
+    VerifyKey(unhexlify(encoded))
     return encoded
 
 

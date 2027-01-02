@@ -18,6 +18,12 @@
     "text": "{\"payload\":{\"approved_by\":\"dana\",\"checks\":[{\"name\":\"unit\"},{\"name\":\"e2e\"}],\"release\":\"checkout-api 2.4.1\"},\"payload_hash\":\"sha256:6a987e6f80e8c9fb00322ecc243ae0c2be9a1346bfbebc526fe47b342e0ddc3c\",\"public_key\":\"8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c\",\"signature\":\"fd71c99b5e2d714565fc83d27b2cbac78c731fe222479d3f1f54048e1fa01d83e9ab940ba077e416d6ad3353a787f79e23b7d23806f7837e75a3ea1de6c6130e\"}"
   },
   {
+    "name": "signature_in_capitals",
+    "code": "avow.verify.ok",
+    "public_key": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "text": "{\"payload\":{\"approved_by\":\"dana\",\"checks\":[{\"name\":\"unit\"},{\"name\":\"e2e\"}],\"release\":\"checkout-api 2.4.1\"},\"payload_hash\":\"sha256:6a987e6f80e8c9fb00322ecc243ae0c2be9a1346bfbebc526fe47b342e0ddc3c\",\"public_key\":\"8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c\",\"schema\":\"avow.receipt/v1\",\"signature\":\"FD71C99B5E2D714565FC83D27B2CBAC78C731FE222479D3F1F54048E1FA01D83E9AB940BA077E416D6AD3353A787F79E23B7D23806F7837E75A3EA1DE6C6130E\"}"
+  },
+  {
     "name": "colon_written_as_an_escape",
     "code": "avow.verify.ok",
     "public_key": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
@@ -94,6 +100,24 @@
     "code": "avow.receipt_schema_mismatch",
     "public_key": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
     "text": "{\"payload\":{\"approved_by\":\"dana\",\"checks\":[{\"name\":\"unit\"},{\"name\":\"e2e\"}],\"release\":\"checkout-api 2.4.1\"},\"payload_hash\":\"sha256:6a987e6f80e8c9fb00322ecc243ae0c2be9a1346bfbebc526fe47b342e0ddc3c\",\"public_key\":\"8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c\",\"schema\":\"avow.receipt/v2\",\"signature\":\"fd71c99b5e2d714565fc83d27b2cbac78c731fe222479d3f1f54048e1fa01d83e9ab940ba077e416d6ad3353a787f79e23b7d23806f7837e75a3ea1de6c6130e\"}"
+  },
+  {
+    "name": "space_in_the_public_key",
+    "code": "avow.signer_mismatch",
+    "public_key": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "text": "{\"payload\":{\"approved_by\":\"dana\",\"checks\":[{\"name\":\"unit\"},{\"name\":\"e2e\"}],\"release\":\"checkout-api 2.4.1\"},\"payload_hash\":\"sha256:6a987e6f80e8c9fb00322ecc243ae0c2be9a1346bfbebc526fe47b342e0ddc3c\",\"public_key\":\" 8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c\",\"schema\":\"avow.receipt/v1\",\"signature\":\"fd71c99b5e2d714565fc83d27b2cbac78c731fe222479d3f1f54048e1fa01d83e9ab940ba077e416d6ad3353a787f79e23b7d23806f7837e75a3ea1de6c6130e\"}"
+  },
+  {
+    "name": "space_in_the_signature",
+    "code": "avow.signature_invalid",
+    "public_key": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "text": "{\"payload\":{\"approved_by\":\"dana\",\"checks\":[{\"name\":\"unit\"},{\"name\":\"e2e\"}],\"release\":\"checkout-api 2.4.1\"},\"payload_hash\":\"sha256:6a987e6f80e8c9fb00322ecc243ae0c2be9a1346bfbebc526fe47b342e0ddc3c\",\"public_key\":\"8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c\",\"schema\":\"avow.receipt/v1\",\"signature\":\" fd71c99b5e2d714565fc83d27b2cbac78c731fe222479d3f1f54048e1fa01d83e9ab940ba077e416d6ad3353a787f79e23b7d23806f7837e75a3ea1de6c6130e\"}"
+  },
+  {
+    "name": "line_break_in_the_signature",
+    "code": "avow.signature_invalid",
+    "public_key": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "text": "{\"payload\":{\"approved_by\":\"dana\",\"checks\":[{\"name\":\"unit\"},{\"name\":\"e2e\"}],\"release\":\"checkout-api 2.4.1\"},\"payload_hash\":\"sha256:6a987e6f80e8c9fb00322ecc243ae0c2be9a1346bfbebc526fe47b342e0ddc3c\",\"public_key\":\"8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c\",\"schema\":\"avow.receipt/v1\",\"signature\":\"\\nfd71c99b5e2d714565fc83d27b2cbac78c731fe222479d3f1f54048e1fa01d83e9ab940ba077e416d6ad3353a787f79e23b7d23806f7837e75a3ea1de6c6130e\"}"
   },
   {
     "name": "payload_field_twice",

@@ -45,6 +45,7 @@ def _escaped_colon_text() -> str:
 def _genuine_texts() -> dict[str, str]:
     """Genuine receipts that repeat no field, even when they look as if they did."""
     genuine = _receipt_text(_APPROVAL)
+    signature = json.loads(genuine)["signature"]
     subjects: dict[str, JsonValue] = {
         "colon_inside_a_string": {"approved_by": "dana", "note": "approved_by: mallory"},
         "field_inside_a_string": {"approved_by": "dana", "note": '"approved_by":"mallory",'},
@@ -61,6 +62,7 @@ def _genuine_texts() -> dict[str, str]:
         "untouched": genuine,
         "spread_over_lines": json.dumps(json.loads(genuine), indent=2, separators=(",", " : ")),
         "sealed_before_schema": genuine.replace('"schema":"avow.receipt/v1",', ""),
+        "signature_in_capitals": genuine.replace(signature, signature.upper()),
         "colon_written_as_an_escape": _escaped_colon_text(),
         **{name: _receipt_text(subject) for name, subject in subjects.items()},
     }
@@ -111,13 +113,24 @@ def _malformed_texts() -> dict[str, str]:
     }
 
 
+def _spaced_texts() -> dict[str, str]:
+    """Genuine receipts with white space in the signature, which some hex readers skip."""
+    genuine, signature = _receipt_text(_APPROVAL), '"signature":"'
+    return {
+        "space_in_the_signature": genuine.replace(signature, f"{signature} "),
+        "line_break_in_the_signature": genuine.replace(signature, f"{signature}\\n"),
+    }
+
+
 def _texts_by_code() -> dict[str, dict[str, str]]:
     """Every receipt text by name, under the code that ``avow verify`` prints for it."""
-    genuine = _receipt_text(_APPROVAL)
+    genuine, key = _receipt_text(_APPROVAL), '"public_key":"'
     return {
         "avow.verify.ok": _genuine_texts(),
         "avow.payload_hash_mismatch": {"one_word_changed": genuine.replace("dana", "mallory")},
         "avow.receipt_schema_mismatch": {"unknown_schema": genuine.replace("/v1", "/v2")},
+        "avow.signer_mismatch": {"space_in_the_public_key": genuine.replace(key, f"{key} ")},
+        "avow.signature_invalid": _spaced_texts(),
         "avow.input.invalid": _repeated_texts() | _malformed_texts(),
     }
 
