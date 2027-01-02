@@ -225,6 +225,18 @@ def test_should_generate_exact_commit_language_parity_and_example_evidence() -> 
     assert _mapping(_steps(_job(workflow, "typescript"))[1]["with"])["node-version"] == "22.22.2"
 
 
+def test_should_run_the_python_gate_on_the_oldest_and_the_newest_version() -> None:
+    # Given the oldest Python that the package allows, and the job that runs its gate
+    project = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]
+    job = _job(_workflow("ci.yml"), "python")
+    # Then the job runs on that one, on the one we develop with, and on the newest
+    assert project["requires-python"] == ">=3.12"
+    assert _mapping(job["strategy"])["matrix"] == {"python": ["3.12", "3.13", "3.15"]}
+    # And uv uses the version that the job is named after
+    assert job["name"] == "Python ${{ matrix.python }}"
+    assert _mapping(job["env"])["UV_PYTHON"] == "${{ matrix.python }}"
+
+
 def test_should_provision_node_and_pnpm_for_the_cross_runtime_python_gate() -> None:
     # Given the Python job runs documentation and artifact contract tests
     steps = _steps(_job(_workflow("ci.yml"), "python"))
