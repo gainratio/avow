@@ -58,9 +58,10 @@ def _honest(multiple: int) -> _Point:
     return _Point(crypto_scalarmult_ed25519_base_noclamp(_encode(multiple)), multiple)
 
 
-def _odd(point: _Point) -> _Point:
+def _odd(point: _Point, small: str) -> _Point:
     """The same point with a small one added."""
-    return _Point(crypto_core_ed25519_add(point.encoded, _encode(_Y_OF_ORDER_8)), point.multiple)
+    added = crypto_core_ed25519_add(point.encoded, _encode(_SMALL_Y[small]))
+    return _Point(added, point.multiple)
 
 
 _ZERO: Final = _Point(_encode(1), 0)
@@ -105,8 +106,10 @@ def forged_receipts() -> dict[str, str]:
         for name, y in _SMALL_Y.items()
         for suffix, top_bit in (("", 0), ("_with_the_top_bit", _TOP_BIT))
     }
-    return {name: _forged(key, _NONCE) for name, key in weak_keys.items()} | {
-        "odd_key": _forged(_odd(_KEY), _NONCE),
-        "odd_nonce": _forged(_KEY, _odd(_NONCE)),
-        "zero_nonce": _forged(_KEY, _ZERO),
-    }
+    orders = ("order_2", "order_4", "order_8")
+    return (
+        {name: _forged(key, _NONCE) for name, key in weak_keys.items()}
+        | {f"odd_key_plus_{small}": _forged(_odd(_KEY, small), _NONCE) for small in orders}
+        | {f"odd_nonce_plus_{small}": _forged(_KEY, _odd(_NONCE, small)) for small in orders}
+        | {"zero_nonce": _forged(_KEY, _ZERO)}
+    )

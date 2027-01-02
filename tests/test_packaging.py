@@ -89,6 +89,14 @@ def test_should_keep_cli_dependencies_out_of_the_core_install(built: tuple[Path,
     assert {f"{item}; extra == 'cli'" for item in cli_extra()} <= set(requires)
 
 
+def test_should_ask_for_a_pynacl_that_notices_every_odd_key(built: tuple[Path, Path]) -> None:
+    # Given the libraries that the wheel asks for
+    requires = _requires_dist(built[0])
+    # Then PyNaCl is at least the first version without CVE-2025-69277. An older one accepts the
+    # shared vector "odd_key_plus_order_2", and no test run here uses the oldest allowed versions.
+    assert "pynacl<2,>=1.6.2" in requires
+
+
 def test_should_count_top_level_modules_and_ignore_dist_info(tmp_path: Path) -> None:
     # Given a wheel with a package, a bare module, a .pth hook, and metadata
     release = _release_module()

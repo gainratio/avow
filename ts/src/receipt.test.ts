@@ -268,7 +268,7 @@ async function codeFor(text: string, publicKey: string): Promise<string> {
 
 describe("a receipt that arrives as text gets the answer of `avow verify`", () => {
   it("reads every text that the Python suite reads", () => {
-    expect(receiptTexts.length).toBe(58);
+    expect(receiptTexts.length).toBe(62);
   });
 
   it.each(receiptTexts)("$name: $code", async (vector) => {

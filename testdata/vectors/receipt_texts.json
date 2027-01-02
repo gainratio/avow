@@ -330,13 +330,37 @@
     "text": "{\"payload\":{\"approved_by\":\"mallory\",\"number\":25},\"payload_hash\":\"sha256:92ffa0c0f850947e290fa63003e51919cc04a10336e235cd490337a9c33ff964\",\"public_key\":\"edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\"schema\":\"avow.receipt/v1\",\"signature\":\"c1f574536a1ece3f1518c03af304303d812c148135874c846ee7b1409d2f027d83841e0000000000000000000000000000000000000000000000000000000000\"}"
   },
   {
-    "name": "odd_key",
+    "name": "odd_key_plus_order_2",
+    "code": "avow.signature_invalid",
+    "public_key": "61e19592978b56fac83de329ea0d4524784dfdea0d1231bb30aa85a3588571d9",
+    "text": "{\"payload\":{\"approved_by\":\"mallory\",\"number\":6},\"payload_hash\":\"sha256:8f06643b18a9e8b66eb3ca300fa4c66c3431539b455bf0a55adaec32393b604e\",\"public_key\":\"61e19592978b56fac83de329ea0d4524784dfdea0d1231bb30aa85a3588571d9\",\"schema\":\"avow.receipt/v1\",\"signature\":\"c1f574536a1ece3f1518c03af304303d812c148135874c846ee7b1409d2f027dec9838189e62cb9e994dafcea666a8f9c60e3d6faa879ef798edd38e696e5504\"}"
+  },
+  {
+    "name": "odd_key_plus_order_4",
+    "code": "avow.signature_invalid",
+    "public_key": "c425ea7e8c01c01ee23644f0e798dbdadde8ef04428889d74c5c7d39b6bbff50",
+    "text": "{\"payload\":{\"approved_by\":\"mallory\",\"number\":14},\"payload_hash\":\"sha256:96d35b2344c9fed88d6be02c6c49dc669ea48683497bdef224277607e88250af\",\"public_key\":\"c425ea7e8c01c01ee23644f0e798dbdadde8ef04428889d74c5c7d39b6bbff50\",\"schema\":\"avow.receipt/v1\",\"signature\":\"c1f574536a1ece3f1518c03af304303d812c148135874c846ee7b1409d2f027d5fda62a571efcbe2085e93dec386ecac3d316b363f731df932d64b23c0b2a003\"}"
+  },
+  {
+    "name": "odd_key_plus_order_8",
     "code": "avow.signature_invalid",
     "public_key": "62fda8fdda1b893debc9c69c9b16fc730fa6338357ade3cf58b5cafffc0fac1b",
     "text": "{\"payload\":{\"approved_by\":\"mallory\",\"number\":0},\"payload_hash\":\"sha256:c82beeaad240ada4a18c88b46feac7ae6b829da2180a81f8ca902f494d15607b\",\"public_key\":\"62fda8fdda1b893debc9c69c9b16fc730fa6338357ade3cf58b5cafffc0fac1b\",\"schema\":\"avow.receipt/v1\",\"signature\":\"c1f574536a1ece3f1518c03af304303d812c148135874c846ee7b1409d2f027d7a8cb3f57b7b62794f7cbadadec64db91cace3be54b7b0f8240e6cdc35cce302\"}"
   },
   {
-    "name": "odd_nonce",
+    "name": "odd_nonce_plus_order_2",
+    "code": "avow.signature_invalid",
+    "public_key": "8c1e6a6d6874a90537c21cd615f2badb87b20215f2edce44cf557a5ca77a8e26",
+    "text": "{\"payload\":{\"approved_by\":\"mallory\",\"number\":4},\"payload_hash\":\"sha256:702c0abefa7cc69dcbb69b1bd4b4de3da8ed0d17377516b889b6e29ec73c5e17\",\"public_key\":\"8c1e6a6d6874a90537c21cd615f2badb87b20215f2edce44cf557a5ca77a8e26\",\"schema\":\"avow.receipt/v1\",\"signature\":\"2c0a8bac95e131c0eae73fc50cfbcfc27ed3eb7eca78b37b91184ebf62d0fd82ab954023d8960fdc53cb3b094e838e4f21ec6751b2c6b6a13b38894eac3c4504\"}"
+  },
+  {
+    "name": "odd_nonce_plus_order_4",
+    "code": "avow.signature_invalid",
+    "public_key": "8c1e6a6d6874a90537c21cd615f2badb87b20215f2edce44cf557a5ca77a8e26",
+    "text": "{\"payload\":{\"approved_by\":\"mallory\",\"number\":0},\"payload_hash\":\"sha256:c82beeaad240ada4a18c88b46feac7ae6b829da2180a81f8ca902f494d15607b\",\"public_key\":\"8c1e6a6d6874a90537c21cd615f2badb87b20215f2edce44cf557a5ca77a8e26\",\"schema\":\"avow.receipt/v1\",\"signature\":\"caa641538c7fac52d0f46ecd00f47858ea15ca21e8afc6a1c265caaa1805c9d30e0457bcbcf5600c2ef76a4985c1bbe61dd473463e649f7f8d5de4d5cdcab403\"}"
+  },
+  {
+    "name": "odd_nonce_plus_order_8",
     "code": "avow.signature_invalid",
     "public_key": "8c1e6a6d6874a90537c21cd615f2badb87b20215f2edce44cf557a5ca77a8e26",
     "text": "{\"payload\":{\"approved_by\":\"mallory\",\"number\":1},\"payload_hash\":\"sha256:0c0a423f6c7af8c9d002afaf2573b05b3b749862d5d933d9195511cf3c9547fb\",\"public_key\":\"8c1e6a6d6874a90537c21cd615f2badb87b20215f2edce44cf557a5ca77a8e26\",\"schema\":\"avow.receipt/v1\",\"signature\":\"f75771cd58345327ac3c15c7b003da59f67f1fcec0c54e9d5968178c99c9431e1cdd032dcb476d9c0b9c7b15bc87e565df16cd91dae7f7deca23f73afe021300\"}"

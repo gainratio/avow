@@ -114,7 +114,7 @@ def test_should_reject_every_invalid_vector() -> None:
 
 
 def test_should_hold_every_shared_receipt_text() -> None:
-    assert len(_RECEIPT_TEXTS) == 58
+    assert len(_RECEIPT_TEXTS) == 62
 
 
 @pytest.mark.parametrize(
@@ -151,7 +151,7 @@ def test_should_refuse_an_odd_nonce_whatever_libsodium_says(
 ) -> None:
     # Given a libsodium that accepts an odd nonce, as its development branch does
     monkeypatch.setattr(VerifyKey, "verify", lambda *_: b"")
-    vector = next(v for v in _RECEIPT_TEXTS if v["name"] == "odd_nonce")
+    vector = next(v for v in _RECEIPT_TEXTS if v["name"] == "odd_nonce_plus_order_8")
     receipt = SignedReceipt[JsonValue].model_validate_json(vector["text"])
     # Then Avow still refuses the receipt
     with pytest.raises(SignatureBytesInvalid):
