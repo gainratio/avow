@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import fcntl
-import inspect
 import json
 import multiprocessing
 import os
@@ -28,7 +27,6 @@ from avow.ledger import (
     EMPTY_HEAD,
     GENESIS_HASH,
     LedgerHead,
-    _append_and_save_head_with_install,
     _decode_entry_line,
     _decode_last_line,
     _same_parent,
@@ -163,10 +161,6 @@ def test_resubmitting_one_signed_receipt_creates_a_new_valid_ledger_entry(
     assert _verify(ledger, head) == (receipt, receipt)
 
 
-def test_public_combined_append_signature_has_no_cli_install_callback() -> None:
-    assert "install" not in inspect.signature(append_and_save_head).parameters
-
-
 def test_should_serialize_ledger_and_saved_head_across_real_processes(
     tmp_path: Path,
 ) -> None:
@@ -219,18 +213,10 @@ def test_cli_transaction_honours_the_legacy_data_file_lock(tmp_path: Path) -> No
     holder = context.Process(target=_hold_ledger_lock, args=(ledger, ready, release))
     holder.start()
     assert ready.wait(timeout=5)
-    installed: list[bool] = []
-    # When the 0.4.1 CLI transaction attempts to extend that same ledger
+    # When the CLI transaction attempts to extend that same ledger
     with pytest.raises(LedgerLockTimeout):
-        _append_and_save_head_with_install(
-            _receipt(0.1),
-            path=ledger,
-            head_path=pin,
-            lock_timeout_seconds=0.05,
-            install=lambda: installed.append(True),
-        )
-    # Then it times out before output installation rather than splitting protocols
-    assert installed == []
+        append_and_save_head(_receipt(0.1), path=ledger, head_path=pin, lock_timeout_seconds=0.05)
+    # Then it times out before it writes rather than splitting protocols
     assert ledger.read_bytes() == b""
     release.set()
     holder.join(timeout=5)

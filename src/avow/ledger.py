@@ -48,7 +48,7 @@ import stat
 import sys
 import tempfile
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import BinaryIO, TextIO
@@ -581,33 +581,10 @@ def append_and_save_head[S: Subject](
     lock_timeout_seconds: float = DEFAULT_LOCK_TIMEOUT_SECONDS,
 ) -> LedgerHead:
     """Append and save a matching pin, or require recovery, under one bounded lock."""
-    return _append_and_save_head_with_install(
-        receipt,
-        path=path,
-        head_path=head_path,
-        lock_timeout_seconds=lock_timeout_seconds,
-    )
-
-
-def _append_and_save_head_with_install[S: Subject](
-    receipt: SignedReceipt[S],
-    *,
-    path: Path,
-    head_path: Path,
-    lock_timeout_seconds: float = DEFAULT_LOCK_TIMEOUT_SECONDS,
-    install: Callable[[], None] | None = None,
-) -> LedgerHead:
-    """Internal CLI transaction that installs one staged peer before append."""
     require_distinct_paths((path, head_path))
     with _locked_ledger(path, lock_timeout_seconds) as handle:
         require_distinct_paths((path, head_path))
-        return _combined_existing(receipt, handle, path, head_path, install)
-
-
-def _run_install(install: Callable[[], None] | None) -> None:
-    """Install one prepared peer artifact at the transaction serialization point."""
-    if install is not None:
-        install()
+        return _combined_existing(receipt, handle, path, head_path)
 
 
 def _finish_combined(
@@ -620,17 +597,12 @@ def _finish_combined(
 
 
 def _combined_existing[S: Subject](
-    receipt: SignedReceipt[S],
-    handle: TextIO,
-    path: Path,
-    pin: Path,
-    install: Callable[[], None] | None,
+    receipt: SignedReceipt[S], handle: TextIO, path: Path, pin: Path
 ) -> LedgerHead:
     """Commit against an existing ledger only after its current pin matches."""
     current = _current_locked_head(handle)
     _require_current_pin(current, pin)
     entry, encoded = _prepare_append(receipt, current, os.fstat(handle.fileno()).st_size)
-    _run_install(install)
     return _finish_combined(entry, encoded, handle, path, pin)
 
 
