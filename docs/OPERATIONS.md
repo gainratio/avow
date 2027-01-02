@@ -121,9 +121,10 @@ An object gives each field once. Two names are the same field if they are equal 
 are decoded, so `"id"` and `"\u0069d"` are. Names that differ in case or in Unicode form are
 different fields.
 
-A value may sit inside at most 199 lists and objects. Pydantic, which reads the JSON text in Python,
-stops at 200, and the receipt around the record is one of them. Both languages refuse to sign or
-check a deeper record.
+From the next version on, a value may sit inside at most 199 lists and objects. Pydantic, which reads
+the JSON text in Python, stops at 200, and the receipt around the record is one of them. Both
+languages refuse to sign or check a deeper record. `0.6.0` and older can sign one, but Python can't
+read its receipt.
 
 Every new receipt carries the envelope schema `avow.receipt/v1`. A receipt with no
 `schema` key is the form avow `0.4.x` and older sealed; it still verifies, under the same
@@ -133,11 +134,11 @@ fails first with `avow.receipt_schema_mismatch`, before payload or signer checks
 `0.4.x` would have sealed for the same payload and key, so it changes nothing the
 signature covers.
 
-Ed25519 libraries don't all agree on which signatures are valid, so Avow is stricter than some of
-them. The public key and the nonce (the first 32 bytes of the signature) must each be a multiple of
-the base point, not zero, and written in the one standard form. The signature must then fit the
-record. Anything else fails with `avow.signature_invalid`. So does white space inside the hex text.
-The keys and signatures that Avow makes always pass.
+Ed25519 libraries don't all agree on which signatures are valid. From the next version on, Avow is
+stricter than some of them. The public key and the nonce (the first 32 bytes of the signature) must
+each be a multiple of the base point, not zero, and written in the one standard form. The signature
+must then fit the record. Anything else fails with `avow.signature_invalid`. So does white space
+inside the hex text. The keys and signatures that Avow makes always pass.
 
 Larger exact integers must be strings. NaN, positive/negative infinity, lone surrogate
 code points, non-string keys, functions, symbols, accessors, sparse arrays, cyclic

@@ -133,10 +133,10 @@ gitignored here and must never be committed; share only the `.pub` file.
   and a final head you pinned somewhere the writer cannot rewrite.
 - **Refuses rather than warns:** any mismatch (altered record, wrong signer, bad
   signature, unknown receipt schema) raises a typed error with a stable `avow.*` code
-  and never returns a partial result. From the next version on, a file in which a
-  field appears twice is refused too (`avow.input.invalid`), because programs don't agree on which
-  copy counts. `avow sign` refuses a private key file that other
-  users can read (`avow.key_permissions_insecure`), and `avow ledger append` stops with
+  and never returns a partial result. From the next version on, a file in which a field appears
+  twice is refused too (`avow.input.invalid`), because programs don't agree on which copy counts.
+  `avow sign` refuses a private key file that other users can read
+  (`avow.key_permissions_insecure`), and `avow ledger append` stops with
   `avow.ledger_recovery_required` when the ledger and its head file disagree.
 - **Not protected:** the truth or freshness of the record; a different version signed later by
   whoever holds the private key; replay of a valid receipt;
@@ -271,7 +271,7 @@ alias. Its TypeScript half refuses malformed receipts with a fixed code, needs N
 repository and not on npm yet.
 
 **In this repository, not released yet:** refusing a file in which a field appears twice,
-`parseReceipt` in TypeScript, and the same answer in both languages for
+`parseReceipt` in TypeScript, one limit for nested records, and the same answer in both languages for
 [receipts that only TypeScript accepted](../SECURITY.md#receipts-that-typescript-accepts-and-python-refuses).
 `0.6.0` and older use the last copy of
 [a field that appears twice](../SECURITY.md#a-field-that-appears-twice).
