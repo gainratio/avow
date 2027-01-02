@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { JsonValue } from "./canonical.js";
 import {
   AvowError,
+  InputInvalid,
   PayloadHashMismatch,
   ReceiptSchemaMismatch,
   SignatureBytesInvalid,
@@ -313,6 +314,89 @@ describe("a receipt that arrives as text gets the answer of `avow verify`", () =
     const text = JSON.stringify({ ...receipt, payload });
     expect(parseReceipt(text).payload).toHaveLength(payload.length);
   });
+});
+
+describe("a refusal says what is wrong", () => {
+  const vectorNamed = (name: string): ReceiptTextVector => {
+    const vector = receiptTexts.find((candidate) => candidate.name === name);
+    if (vector === undefined) throw new Error(`no receipt text ${name}`);
+    return vector;
+  };
+
+  it.each([
+    ["payload_field_twice", "approved_by"],
+    ["other_fields_between_the_copies", "release"],
+    ["escaped_name", "approved_by"],
+    ["field_deep_in_a_list", "name"],
+    ["whole_payload_twice", "payload"],
+  ])("names the field that is given twice in %s", (name, field) => {
+    expect(() => parseReceipt(vectorNamed(name).text)).toThrow(
+      `the field "${field}" appears twice`,
+    );
+  });
+
+  it.each([
+    [{ id: 7 }, '"id" is not part of a receipt'],
+    [{ public_key: 42 }, '"public_key" is missing or not a string'],
+    [{ signature: undefined }, '"signature" is missing or not a string'],
+  ])("names the field that %j gets wrong", async (change, reason) => {
+    const receipt = await signPayload({ state: "sealed" }, data.seed_hex);
+    const changed = { ...receipt, ...change } as unknown as typeof receipt;
+    await expect(verifySignature(changed, receipt.public_key)).rejects.toThrow(
+      reason,
+    );
+  });
+
+  it("names the payload when it is missing", () => {
+    expect(() => parseReceipt(vectorNamed("payload_removed").text)).toThrow(
+      'the receipt has no "payload"',
+    );
+  });
+
+  it.each(["weak_key_of_order_4", "odd_key_plus_order_8"])(
+    "blames the public key, not the record, for %s",
+    async (name) => {
+      const { text, public_key } = vectorNamed(name);
+      await expect(
+        verifySignature(parseReceipt(text), public_key),
+      ).rejects.toThrow("the public key is malformed or weak");
+    },
+  );
+
+  it("asks for text when it gets the bytes of a file", () => {
+    const bytes = Buffer.from(vectorNamed("untouched").text);
+    const read = () => parseReceipt(bytes as unknown as string);
+    expect(read).toThrow(InputInvalid);
+    expect(read).toThrow("as a string, not as bytes or an object");
+  });
+});
+
+describe("a copied receipt", () => {
+  it.each([
+    [
+      "a false field",
+      '"__proto__":{"approved_by":"mallory"},"schema":"avow.receipt/v1"',
+      '"approved_by" is not part of a receipt',
+    ],
+    [
+      "another schema",
+      '"__proto__":{"schema":"avow.receipt/v2"}',
+      "receipt schema is missing or unsupported",
+    ],
+  ])(
+    "can't hide %s in its prototype, where Object.assign puts __proto__",
+    async (_name, hidden, reason) => {
+      const receipt = await signPayload({ state: "sealed" }, data.seed_hex);
+      const text = JSON.stringify(receipt).replace(
+        '"schema":"avow.receipt/v1"',
+        hidden,
+      );
+      const copy = Object.assign({}, JSON.parse(text));
+      await expect(verifySignature(copy, receipt.public_key)).rejects.toThrow(
+        reason,
+      );
+    },
+  );
 });
 
 describe("round-trip with a freshly generated key", () => {

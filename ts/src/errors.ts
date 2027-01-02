@@ -19,8 +19,7 @@ export class AvowError extends Error {
 
 /**
  * Not exactly one receipt: the text isn't JSON or is nested too deep, or a field is
- * missing, unknown, of the wrong type or given twice. `avow verify` prints the same
- * code for such a file.
+ * missing, unknown, of the wrong type or given twice. The message names the field.
  */
 export class InputInvalid extends AvowError {
   public override readonly code = "avow.input.invalid";

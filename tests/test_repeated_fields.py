@@ -89,7 +89,10 @@ def test_should_raise_the_usual_validation_error_for_code_that_reads_a_receipt(
     with pytest.raises(ValidationError) as caught:
         SignedReceipt[JsonValue].model_validate_json(receipt.read_bytes())
     # Then it gets the error it handles for any other text that isn't a receipt
-    assert [problem["type"] for problem in caught.value.errors()] == ["field_repeated"]
+    [problem] = caught.value.errors()
+    assert problem["type"] == "field_repeated"
+    # And the error names the field, however large the receipt is
+    assert problem["msg"] == "The field 'approved_by' appears twice in one object"
 
 
 def test_should_not_let_pythons_integer_limit_hide_why_a_receipt_is_refused(

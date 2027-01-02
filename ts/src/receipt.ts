@@ -72,38 +72,43 @@ export async function signPayload<S extends JsonValue>(
 }
 
 /**
- * Whether this key made this signature, by the same rule as the Python half.
+ * Refuse a key or nonce that no honest signer makes, by the same rule as the Python half.
  *
- * Strict mode (`zip215: false`) refuses a weak key, under which anyone can make a
- * signature. It still accepts a nonce of zero, and a key or nonce to which its signer
- * added a small point. Python refuses those, so one receipt would get two answers.
+ * With a weak one, such as zero, anyone can make a signature that fits. A signer can also add
+ * a small point to their own. Some programs accept that receipt and others refuse it.
  * `tests/forged_receipts.py` explains these points and makes an example of each.
  */
-async function isGenuine(
-  signature: Uint8Array,
-  message: Uint8Array,
-  key: Uint8Array,
-): Promise<boolean> {
-  const nonce = signature.subarray(0, NONCE_BYTES);
-  return (
-    (await verifyAsync(signature, message, key, { zip215: false })) &&
-    Point.fromBytes(key).isTorsionFree() &&
-    Point.fromBytes(nonce).assertValidity().isTorsionFree()
-  );
+function requireHonestPoint(encoded: Uint8Array): void {
+  if (!Point.fromBytes(encoded).assertValidity().isTorsionFree()) {
+    throw new RangeError("the point is not a multiple of the base point");
+  }
+}
+
+/** Decode the key that the caller trusts, unless it can't show who signed. */
+function decodeHonestKey(publicKey: string): Uint8Array {
+  try {
+    const key = etc.hexToBytes(publicKey);
+    requireHonestPoint(key);
+    return key;
+  } catch (cause) {
+    throw new SignatureBytesInvalid(
+      "the public key is malformed or weak, so it can't show who signed",
+      { cause },
+    );
+  }
 }
 
 async function checkSignatureBytes(
   message: Uint8Array,
   signatureHex: string,
-  publicKeyHexPinned: string,
+  honestKey: Uint8Array,
 ): Promise<void> {
   let genuine: boolean;
   try {
-    genuine = await isGenuine(
-      etc.hexToBytes(signatureHex),
-      message,
-      etc.hexToBytes(publicKeyHexPinned),
-    );
+    const signature = etc.hexToBytes(signatureHex);
+    requireHonestPoint(signature.subarray(0, NONCE_BYTES));
+    // Key and nonce are honest by now, so noble's lenient default lets nothing else through.
+    genuine = await verifyAsync(signature, message, honestKey);
   } catch (cause) {
     throw new SignatureBytesInvalid("signature does not match payload", {
       cause,
@@ -119,20 +124,23 @@ async function checkSignatureBytes(
  * A key that is present with any other value, `undefined` included, is refused.
  */
 function requireAcceptedSchema(receipt: object): void {
-  if (!Object.hasOwn(receipt, "schema")) return;
+  if (!("schema" in receipt)) return;
   if ((receipt as { schema?: unknown }).schema !== RECEIPT_SCHEMA) {
     throw new ReceiptSchemaMismatch("receipt schema is missing or unsupported");
   }
 }
 
-/** Whether a JSON value has every field of a receipt and no other. */
-function isWholeReceipt(value: object): value is SignedReceipt<JsonValue> {
-  const fields = value as Record<string, unknown>;
-  return (
-    Object.hasOwn(fields, "payload") &&
-    TEXT_FIELDS.every((name) => typeof fields[name] === "string") &&
-    Object.keys(fields).every((name) => RECEIPT_FIELDS.includes(name))
-  );
+/** What keeps an object from being exactly one receipt, in words, if anything does. */
+function receiptFault(fields: Record<string, unknown>): string | undefined {
+  // `in` also finds a field in the prototype, where Object.assign puts one named `__proto__`.
+  for (const name in fields) {
+    if (!RECEIPT_FIELDS.includes(name)) {
+      return `${JSON.stringify(name)} is not part of a receipt, and the signature doesn't cover it. Pass only the receipt`;
+    }
+  }
+  if (!Object.hasOwn(fields, "payload")) return 'the receipt has no "payload"';
+  const wrong = TEXT_FIELDS.find((name) => typeof fields[name] !== "string");
+  return wrong && `the receipt's "${wrong}" is missing or not a string`;
 }
 
 /**
@@ -147,9 +155,8 @@ function requireWholeReceipt(
     throw new InputInvalid("not a signed receipt");
   }
   requireAcceptedSchema(value);
-  if (!isWholeReceipt(value)) {
-    throw new InputInvalid("receipt has a missing, unknown or mistyped field");
-  }
+  const fault = receiptFault(value as Record<string, unknown>);
+  if (fault !== undefined) throw new InputInvalid(fault);
 }
 
 /**
@@ -162,8 +169,11 @@ function requireWholeReceipt(
  *
  * Throws `InputInvalid` if the text is not exactly one receipt, and
  * `ReceiptSchemaMismatch` if it names a schema other than `avow.receipt/v1`.
- * These are the codes `avow verify` prints for the same file. It checks no
- * signature, so pass the result to `verifySignature`.
+ * It checks no signature, so pass the result to `verifySignature`.
+ *
+ * `avow verify` prints the same codes for the same files, except when the record
+ * holds `NaN`, an infinity or broken Unicode. Both refuse those too, but one says
+ * `avow.input.invalid` and the other `avow.canonicalization_failed`.
  */
 export function parseReceipt(text: string): SignedReceipt<JsonValue> {
   const receipt = parseJsonText(text);
@@ -232,6 +242,6 @@ export async function verifySignature<S extends JsonValue>(
   await checkSignatureBytes(
     signedMessage(snapshot),
     receipt.signature,
-    expectedPublicKey,
+    decodeHonestKey(expectedPublicKey),
   );
 }

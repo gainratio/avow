@@ -8,6 +8,7 @@ is refused like any other text that is not valid, rather than resolved to either
 from __future__ import annotations
 
 import json
+from collections import Counter
 from typing import Self
 
 from pydantic import BaseModel, ValidationError
@@ -20,10 +21,13 @@ type JsonText = str | bytes | bytearray
 
 def _require_distinct_names(fields: list[tuple[str, object]]) -> None:
     """Refuse one object in which two names are equal once their escapes are decoded."""
-    if len(dict(fields)) != len(fields):
-        problem = PydanticCustomError("field_repeated", "A JSON object gives the same field twice")
-        details = InitErrorDetails(type=problem, input=fields)
-        raise ValidationError.from_exception_data("JSON text", [details])
+    if len(dict(fields)) == len(fields):
+        return
+    [(name, _)] = Counter(name for name, _ in fields).most_common(1)
+    message = "The field {name} appears twice in one object"
+    problem = PydanticCustomError("field_repeated", message, {"name": repr(name)})
+    details = InitErrorDetails(type=problem, input=name)
+    raise ValidationError.from_exception_data("JSON text", [details])
 
 
 def refuse_repeated_fields(text: JsonText) -> None:
