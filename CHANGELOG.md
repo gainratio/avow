@@ -27,9 +27,10 @@ All notable standalone Avow changes will be recorded here.
   by these two.
 - **Both languages refuse a key or signature that its signer changed on purpose.** A dishonest
   signer could make a receipt that TypeScript accepts and Python refuses. Now both refuse it with
-  `avow.signature_invalid`. Checking a receipt takes about twice as long as before, because this
-  looks at the key and the signature more closely. In Python it needs PyNaCl `1.6.2` or newer, which
-  Avow now asks for; older ones miss some of these keys (CVE-2025-69277).
+  `avow.signature_invalid`. This looks at the key and the signature more closely, so checking a small
+  receipt takes about two and a half times as long as before (1 to 3 ms on a busy laptop). In Python
+  it needs PyNaCl `1.6.2` or newer, which Avow now asks for; older ones miss some of these keys
+  (CVE-2025-69277).
 - **Python refuses white space inside a signature or a public key.** It used to skip spaces and line
   breaks there, and TypeScript didn't. A line break at the end of a key file is still fine.
 
