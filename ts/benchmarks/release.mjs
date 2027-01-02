@@ -29,8 +29,7 @@ async function sample(warmup, count) {
 
 function enforce(stats) {
   const observed = [stats.p50_ms, stats.p95_ms, stats.p99_ms];
-  // The tail limits are strict. The median leaves room for a slow shared runner, which needs
-  // up to 6 ms, because every check also looks at the key and the nonce themselves.
+  // The tail limits are strict. The median differs twofold between shared runners, so it gets more room.
   const limits = [7, 8, 20];
   if (observed.some((value, index) => value > limits[index])) {
     throw new Error(`latency budget missed: ${observed} > ${limits}`);

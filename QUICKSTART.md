@@ -80,15 +80,13 @@ This needs only `pip install avow`, without the `cli` extra. Save it as `example
 from avow import generate_signing_key, public_key_hex, sign_payload, verify_receipt
 from avow.errors import AvowError
 
-private_key = generate_signing_key()  # stays with whoever signs
+private_key = generate_signing_key()      # stays with whoever signs
 public_key = public_key_hex(private_key)  # handed to whoever checks, ahead of time
 receipt = sign_payload({"service": "checkout-api", "decision": "approved"}, private_key)
 verify_receipt(receipt, expected_public_key=public_key)
 print("original:", receipt.payload, "-> verified")
 
-altered = receipt.model_copy(
-    update={"payload": {"service": "checkout-api", "decision": "rejected"}}
-)
+altered = receipt.model_copy(update={"payload": {"service": "checkout-api", "decision": "rejected"}})
 try:
     verify_receipt(altered, expected_public_key=public_key)
 except AvowError as error:
@@ -158,7 +156,6 @@ just try again. Follow [ledger recovery](docs/OPERATIONS.md#ledger-recovery).
 ## What this proves
 
 Checking a receipt proves the record is unchanged and was signed by the key you supplied.
-
 Checking a ledger also proves that every entry is signed, and that the entries and their order are
 the same as when the head file you supplied was written.
 

@@ -132,8 +132,8 @@ gitignored here and must never be committed; share only the `.pub` file.
   and a final head you pinned somewhere the writer cannot rewrite.
 - **Refuses rather than warns:** any mismatch (altered record, wrong signer, bad
   signature, unknown receipt schema) raises a typed error with a stable `avow.*` code
-  and never returns a partial result. `avow sign` refuses a private key file that other users can read
-  (`avow.key_permissions_insecure`), and `avow ledger append` stops with
+  and never returns a partial result. `avow sign` refuses a private key file that other
+  users can read (`avow.key_permissions_insecure`), and `avow ledger append` stops with
   `avow.ledger_recovery_required` when the ledger and its head file disagree.
 - **Not protected:** the truth or freshness of the record; a different version signed later by
   whoever holds the private key; replay of a valid receipt;
