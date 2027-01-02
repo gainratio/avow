@@ -41,6 +41,10 @@ All notable standalone Avow changes will be recorded here.
 
 ### Changed
 
+- **One limit for nested records in both languages.** A value may sit inside at most 199 lists and
+  objects. Python used to sign a deeper record and then couldn't read its own receipt. TypeScript had
+  no limit, so it signed and checked receipts that Python refuses. Now neither signs nor checks a
+  deeper record. Every receipt that Python could check still verifies.
 - **TypeScript: `verifySignature` raises `InputInvalid` for a malformed receipt.** In the `0.6.0`
   source it was the base `AvowError`, with the code `avow.error`. That version was never on npm.
 

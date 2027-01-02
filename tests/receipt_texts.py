@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 
-from forged_receipts import forged_receipts
+from forged_receipts import forged_receipts, receipt_by_hand
 from nacl.signing import SigningKey
 
 from avow import canonical_bytes, public_key_hex, sign_payload
@@ -28,6 +28,20 @@ def _receipt_text(subject: JsonValue) -> str:
     """One genuine receipt, exactly as ``avow sign`` writes it."""
     receipt = sign_payload(subject, SigningKey(TEST_SEED))
     return canonical_bytes(receipt.model_dump(mode="json")).decode()
+
+
+def _nested(innermost: JsonValue, *, levels: int) -> JsonValue:
+    """A value inside this many objects and lists, in turn."""
+    for level in range(levels):
+        innermost = [innermost] if level % 2 else {"approved_by": innermost}
+    return innermost
+
+
+def _too_deep_text() -> str:
+    """A genuine signature over a record that is one level too deep, so Avow won't make it."""
+    key, record = SigningKey(TEST_SEED), _nested("dana", levels=200)
+    signature = key.sign(canonical_bytes(record)).signature
+    return receipt_by_hand(record, bytes(key.verify_key), signature)
 
 
 def _insert(extra: str, *, before: str, text: str) -> str:
@@ -57,6 +71,8 @@ def _genuine_texts() -> dict[str, str]:
         "names_that_differ_in_case": {"id": 1, "ID": 2},
         "names_that_differ_in_unicode_form": {"caf\u00e9": 1, "cafe\u0301": 2},
         "proto_as_a_name": {"__proto__": {"id": 1}, "id": 2},
+        "nested_199_levels_deep": _nested("dana", levels=199),
+        "empty_list_199_levels_deep": _nested([], levels=199),
     }
     return {
         "untouched": genuine,
@@ -108,6 +124,7 @@ def _malformed_texts() -> dict[str, str]:
         "lookalike_payload_name": _insert(
             '"p\u0430yload":{"approved_by":"mallory"},', before='"payload":', text=genuine
         ),
+        "nested_200_levels_deep": _too_deep_text(),
         "second_receipt_after_the_first": genuine + genuine,
         "byte_order_mark": "\ufeff" + genuine,
     }

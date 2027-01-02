@@ -47,9 +47,9 @@ A receipt reaches you as text: a file, or the body of a response. Don't read it 
 telling you. So someone could put a false copy in front of the signed one: a person reads the first,
 and `verifySignature` only ever sees the last.
 
-`parseReceipt` refuses such text. It also refuses text that isn't JSON, and a receipt with a
-missing, unknown or mistyped field. Each raises `InputInvalid` with the code `avow.input.invalid`,
-the same one `avow verify` prints.
+`parseReceipt` refuses such text. It also refuses text that isn't JSON or is nested too deep for
+Python to read, and a receipt with a missing, unknown or mistyped field. Each raises `InputInvalid`
+with the code `avow.input.invalid`, the same one `avow verify` prints.
 
 On `0.5.3`, which doesn't have `parseReceipt`, use `JSON.parse` and show people `receipt.payload`, the
 copy that was checked, never the text you received. `0.5.3` also accepts a receipt with an extra field

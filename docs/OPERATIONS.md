@@ -121,6 +121,10 @@ An object gives each field once. Two names are the same field if they are equal 
 are decoded, so `"id"` and `"\u0069d"` are. Names that differ in case or in Unicode form are
 different fields.
 
+A value may sit inside at most 199 lists and objects. Pydantic, which reads the JSON text in Python,
+stops at 200, and the receipt around the record is one of them. Both languages refuse to sign or
+check a deeper record.
+
 Every new receipt carries the envelope schema `avow.receipt/v1`. A receipt with no
 `schema` key is the form avow `0.4.x` and older sealed; it still verifies, under the same
 hash and signature rules. A `schema` that is present but is not exactly `avow.receipt/v1`

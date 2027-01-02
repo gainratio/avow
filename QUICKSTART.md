@@ -135,7 +135,8 @@ same way:
 - object keys that are not strings.
 
 The next version also refuses a file in which a field appears twice, because programs don't agree
-on which copy counts.
+on which copy counts. And it refuses a record nested more than 199 levels deep, because Python can't
+read the receipt for one.
 
 From Python you can also sign a frozen Pydantic model. A model that can still be changed is
 refused. Avow makes its own copy before signing, so later changes to your object don't matter.

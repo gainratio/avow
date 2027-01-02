@@ -35,6 +35,7 @@ from pydantic import (
 from avow._json_text import JsonTextModel
 from avow.canonical import JsonValue, canonical_bytes, content_hash
 from avow.errors import (
+    CanonicalizationFailed,
     PayloadHashMismatch,
     ReceiptSchemaMismatch,
     SignatureBytesInvalid,
@@ -54,6 +55,9 @@ LEGACY_RECEIPT_SCHEMA: Final = None
 _ACCEPTED_SCHEMAS: Final = (RECEIPT_SCHEMA, LEGACY_RECEIPT_SCHEMA)
 _SCHEMA_KEYS: Final = ("schema", "receipt_schema")
 _MISSING: Final = object()
+# How many lists and objects a value in a record may sit inside. Pydantic refuses to read JSON
+# text with more than 200, and the receipt around a record is one of them.
+MAX_RECORD_DEPTH: Final = 199
 
 
 class SignedReceipt[SubjectT: Subject](JsonTextModel):
@@ -99,9 +103,20 @@ def _require_frozen(payload: BaseModel) -> None:
         raise SubjectNotFrozen("Pydantic subjects must set model_config frozen=True")
 
 
+def _is_deeper_than(levels: int, value: object) -> bool:
+    """Whether anything in ``value`` sits inside more than ``levels`` lists and objects."""
+    if levels < 0:
+        return True
+    if isinstance(value, dict):
+        value = list(value.values())
+    return isinstance(value, list) and any(_is_deeper_than(levels - 1, item) for item in value)
+
+
 def _validated_json(payload: object) -> JsonValue:
     """Validate and detach one value in the closed JSON data model."""
     candidate = dict(payload) if isinstance(payload, Mapping) else payload
+    if _is_deeper_than(MAX_RECORD_DEPTH, candidate):
+        raise CanonicalizationFailed(f"payload is nested more than {MAX_RECORD_DEPTH} levels deep")
     try:
         validated = _JSON_ADAPTER.validate_python(candidate, strict=True)
     except ValidationError as exc:

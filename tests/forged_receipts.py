@@ -69,6 +69,18 @@ _KEY: Final = _honest(1_000_003)
 _NONCE: Final = _honest(2_000_003)
 
 
+def receipt_by_hand(payload: JsonValue, public_key: bytes, signature: bytes) -> str:
+    """A receipt's text, for a record or a signature that Avow itself refuses."""
+    receipt: JsonValue = {
+        "schema": "avow.receipt/v1",
+        "payload": payload,
+        "payload_hash": content_hash(payload),
+        "public_key": public_key.hex(),
+        "signature": signature.hex(),
+    }
+    return canonical_bytes(receipt).decode()
+
+
 def _challenge(nonce: _Point, key: _Point, message: bytes) -> int:
     """The hash k that ties a signature to its nonce, its key and its record."""
     digest = sha512(nonce.encoded + key.encoded + message).digest()
@@ -83,14 +95,7 @@ def _forged(key: _Point, nonce: _Point) -> str:
         if challenge % _SMALL_ORDER == 0:
             break
     solution = (nonce.multiple + challenge * key.multiple) % _BASE_ORDER
-    receipt: JsonValue = {
-        "schema": "avow.receipt/v1",
-        "payload": payload,
-        "payload_hash": content_hash(payload),
-        "public_key": key.encoded.hex(),
-        "signature": (nonce.encoded + _encode(solution)).hex(),
-    }
-    return canonical_bytes(receipt).decode()
+    return receipt_by_hand(payload, key.encoded, nonce.encoded + _encode(solution))
 
 
 def forged_receipts() -> dict[str, str]:
