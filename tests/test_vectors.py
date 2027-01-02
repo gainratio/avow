@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 from nacl.signing import SigningKey
+from typer.testing import CliRunner
 
 from avow import (
     SignedReceipt,
@@ -23,11 +24,13 @@ from avow import (
     verify_signature,
 )
 from avow.canonical import JsonValue
+from avow.cli import app
 from avow.errors import CanonicalizationFailed
 
 _CANONICAL = Path("testdata/vectors/canonical.json")
 _RECEIPTS = Path("testdata/vectors/receipts.json")
 _INVALID = Path("testdata/vectors/invalid.json")
+_RECEIPT_TEXTS = json.loads(Path("testdata/vectors/receipt_texts.json").read_text(encoding="utf-8"))
 
 _JSON_SHAPES = {"array", "boolean", "null", "number", "object", "string"}
 _INVALID_NAMES = {
@@ -108,3 +111,25 @@ def test_should_reject_every_invalid_vector() -> None:
     for vector in vectors:
         with pytest.raises(CanonicalizationFailed):
             canonical_bytes(vector["payload"])
+
+
+def test_should_hold_every_shared_receipt_text() -> None:
+    assert len(_RECEIPT_TEXTS["texts"]) == 30
+
+
+@pytest.mark.parametrize(
+    ("code", "text"),
+    [pytest.param(each["code"], each["text"], id=each["name"]) for each in _RECEIPT_TEXTS["texts"]],
+)
+def test_should_print_the_shared_code_for_a_receipt_text(
+    tmp_path: Path, code: str, text: str
+) -> None:
+    # Given a receipt text that the TypeScript suite judges too
+    receipt, signer = tmp_path / "receipt.json", tmp_path / "signer.pub"
+    receipt.write_bytes(text.encode())
+    signer.write_text(_RECEIPT_TEXTS["public_key"], encoding="utf-8")
+    # When the command verifies it
+    verify = ("verify", "--receipt", str(receipt), "--public-key", str(signer))
+    result = CliRunner().invoke(app, verify)
+    # Then it prints the shared code and nothing else
+    assert result.output == f"{code}\n"

@@ -2,7 +2,7 @@
 
 Run:  uv run python tests/gen_vectors.py
 
-Emits three deterministic files replayed byte-for-byte by both the Python kernel tests
+Emits four deterministic files replayed byte-for-byte by both the Python kernel tests
 (``tests/test_vectors.py``) and P1's TypeScript ``@gainratio/avow`` conformance suite:
 
 * ``testdata/vectors/canonical.json`` — RFC 8785 canonical bytes + ``sha256:`` hashes
@@ -13,6 +13,9 @@ Emits three deterministic files replayed byte-for-byte by both the Python kernel
   seed reproduces byte-identical signatures (Ed25519 is deterministic).
 * ``testdata/vectors/invalid.json`` — values both kernels must reject rather than
   silently canonicalize differently.
+* ``testdata/vectors/receipt_texts.json`` — whole receipts as text, each with the code that
+  ``avow verify`` prints for it. Both kernels must give that code. The signed copy of a
+  repeated field is always the last one, so no other check can catch it.
 """
 
 from __future__ import annotations
@@ -29,6 +32,11 @@ _VECTORS_DIR = Path(__file__).resolve().parent.parent / "testdata" / "vectors"
 # NON-SECRET, TEST-ONLY seed. Published deliberately so any language binding can
 # reproduce byte-identical signatures. Never used to sign anything real.
 _TEST_SEED = b"\x01" * 32
+_APPROVAL: dict[str, JsonValue] = {
+    "approved_by": "dana",
+    "checks": [{"name": "unit"}, {"name": "e2e"}],
+    "release": "checkout-api 2.4.1",
+}
 
 
 def _float_payload() -> dict[str, JsonValue]:
@@ -121,6 +129,89 @@ def _invalid_payloads() -> dict[str, JsonValue]:
     }
 
 
+def _receipt_text(subject: JsonValue) -> str:
+    """One genuine receipt, exactly as ``avow sign`` writes it."""
+    receipt = sign_payload(subject, SigningKey(_TEST_SEED))
+    return canonical_bytes(receipt.model_dump(mode="json")).decode()
+
+
+def _insert(extra: str, *, before: str, text: str) -> str:
+    """Put ``extra`` in front of the one place where ``before`` occurs."""
+    assert text.count(before) == 1, f"{before} must occur exactly once"
+    return text.replace(before, extra + before)
+
+
+def _genuine_texts() -> dict[str, str]:
+    """Genuine receipts that repeat no field, even when they look as if they did."""
+    genuine = _receipt_text(_APPROVAL)
+    subjects: dict[str, JsonValue] = {
+        "colon_inside_a_string": {"approved_by": "dana", "note": "approved_by: mallory"},
+        "field_inside_a_string": {"approved_by": "dana", "note": '"approved_by":"mallory",'},
+        "string_ending_in_a_backslash": {"approved_by": "dana", "path": "C:\\"},
+        "receipt_inside_a_string": genuine,
+        "same_name_in_two_objects": {"build": {"id": 1}, "deploy": {"id": 2}},
+        "same_name_in_two_list_items": [{"id": 1}, {"id": 2}],
+        "same_name_at_every_depth": {"payload": {"payload": {"payload": None}}},
+        "names_that_differ_in_case": {"id": 1, "ID": 2},
+        "names_that_differ_in_unicode_form": {"caf\u00e9": 1, "cafe\u0301": 2},
+        "proto_as_a_name": {"__proto__": {"id": 1}, "id": 2},
+    }
+    return {
+        "untouched": genuine,
+        "spread_over_lines": json.dumps(json.loads(genuine), indent=2, separators=(",", " : ")),
+        "sealed_before_schema": genuine.replace('"schema":"avow.receipt/v1",', ""),
+        **{name: _receipt_text(subject) for name, subject in subjects.items()},
+    }
+
+
+def _repeated_texts() -> dict[str, str]:
+    """Genuine receipts with another copy of one field put in front of the signed one."""
+    genuine, approver = _receipt_text(_APPROVAL), '"approved_by":"dana"'
+    forged = '"approved_by":"mallory",'
+    return {
+        "payload_field_twice": _insert(forged, before=approver, text=genuine),
+        "payload_field_three_times": _insert(forged * 2, before=approver, text=genuine),
+        "same_value_twice": _insert(f"{approver},", before=approver, text=genuine),
+        "escaped_name": _insert('"approved\\u005fby":"eve",', before=approver, text=genuine),
+        "field_deep_in_a_list": _insert('"name":"x",', before='"name":"e2e"', text=genuine),
+        "whole_payload_twice": _insert('"payload":{"id":1},', before='"payload":', text=genuine),
+        "signature_twice": _insert('"signature":"00",', before='"signature":', text=genuine),
+        "proto_twice": _insert(
+            '"__proto__":1,', before='"__proto__":2', text=_receipt_text({"__proto__": 2})
+        ),
+    }
+
+
+def _malformed_texts() -> dict[str, str]:
+    """Texts that hold less or more than exactly one receipt."""
+    genuine = _receipt_text(_APPROVAL)
+    payload = f'"payload":{canonical_bytes(_APPROVAL).decode()},'
+    return {
+        "no_receipt_at_all": "null",
+        "payload_removed": genuine.replace(payload, ""),
+        "signature_removed": genuine.split(',"signature"')[0] + "}",
+        "unknown_field_beside_payload": _insert(
+            '"note":"approved by the board",', before='"payload":', text=genuine
+        ),
+        "lookalike_payload_name": _insert(
+            '"p\u0430yload":{"approved_by":"mallory"},', before='"payload":', text=genuine
+        ),
+        "second_receipt_after_the_first": genuine + genuine,
+        "byte_order_mark": "\ufeff" + genuine,
+    }
+
+
+def _receipt_texts() -> dict[str, dict[str, str]]:
+    """Every receipt text by name, under the code that ``avow verify`` prints for it."""
+    genuine = _receipt_text(_APPROVAL)
+    return {
+        "avow.verify.ok": _genuine_texts(),
+        "avow.payload_hash_mismatch": {"one_word_changed": genuine.replace("dana", "mallory")},
+        "avow.receipt_schema_mismatch": {"unknown_schema": genuine.replace("/v1", "/v2")},
+        "avow.input.invalid": _repeated_texts() | _malformed_texts(),
+    }
+
+
 def _write(name: str, data: object, *, ensure_ascii: bool = False) -> None:
     path = _VECTORS_DIR / name
     encoded = json.dumps(data, indent=2, ensure_ascii=ensure_ascii) + "\n"
@@ -136,6 +227,17 @@ def _receipt_document() -> dict[str, JsonValue]:
     }
 
 
+def _receipt_text_document() -> dict[str, object]:
+    return {
+        "public_key": public_key_hex(SigningKey(_TEST_SEED)),
+        "texts": [
+            {"name": name, "code": code, "text": text}
+            for code, texts in _receipt_texts().items()
+            for name, text in texts.items()
+        ],
+    }
+
+
 def _invalid_vectors() -> list[dict[str, JsonValue]]:
     return [{"name": name, "payload": payload} for name, payload in _invalid_payloads().items()]
 
@@ -148,6 +250,7 @@ def main() -> int:
     _write("canonical.json", canonical)
     _write("receipts.json", _receipt_document())
     _write("invalid.json", _invalid_vectors(), ensure_ascii=True)
+    _write("receipt_texts.json", _receipt_text_document(), ensure_ascii=True)
     return 0
 
 

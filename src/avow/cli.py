@@ -11,6 +11,7 @@ from nacl.signing import VerifyKey
 from pydantic import TypeAdapter, ValidationError
 
 from avow._atomic import atomic_write_bytes
+from avow._json_text import refuse_repeated_fields
 from avow.canonical import JsonValue, canonical_bytes
 from avow.envelope import SignedReceipt, sign_payload
 from avow.errors import AvowError, LedgerHeadWriteFailed, LedgerRecoveryRequired
@@ -110,7 +111,10 @@ def keygen(out: Annotated[Path, typer.Option("--out")]) -> None:
 
 def _read_payload(path: Path) -> JsonValue:
     """Validate one JSON value without exposing rejected bytes."""
-    return _PAYLOAD_ADAPTER.validate_json(path.read_bytes())
+    text = path.read_bytes()
+    payload = _PAYLOAD_ADAPTER.validate_json(text)
+    refuse_repeated_fields(text)
+    return payload
 
 
 def _read_receipt(path: Path) -> JsonReceipt:

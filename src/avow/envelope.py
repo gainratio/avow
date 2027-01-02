@@ -30,6 +30,7 @@ from pydantic import (
     model_validator,
 )
 
+from avow._json_text import JsonTextModel
 from avow.canonical import JsonValue, canonical_bytes, content_hash
 from avow.errors import (
     PayloadHashMismatch,
@@ -53,7 +54,7 @@ _SCHEMA_KEYS: Final = ("schema", "receipt_schema")
 _MISSING: Final = object()
 
 
-class SignedReceipt[SubjectT: Subject](BaseModel):
+class SignedReceipt[SubjectT: Subject](JsonTextModel):
     """A signed subject: the subject plus its content-hash, public key and signature.
 
     The envelope is generic over ``SubjectT`` and never inspects subject fields. It
