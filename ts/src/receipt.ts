@@ -22,15 +22,20 @@ import {
 } from "./canonical.js";
 import {
   AvowError,
+  InputInvalid,
   PayloadHashMismatch,
   ReceiptSchemaMismatch,
   SignatureBytesInvalid,
   SignerMismatch,
 } from "./errors.js";
+import { parseJsonText } from "./jsonText.js";
 import { publicKeyHex } from "./keys.js";
 
 /** The receipt envelope schema this runtime emits on every new receipt. */
 export const RECEIPT_SCHEMA = "avow.receipt/v1" as const;
+
+const TEXT_FIELDS = ["payload_hash", "public_key", "signature"] as const;
+const RECEIPT_FIELDS: readonly string[] = ["schema", "payload", ...TEXT_FIELDS];
 
 /**
  * A signed subject: the subject plus its content-hash, public key and signature.
@@ -98,7 +103,7 @@ function requireReceiptShape(receipt: unknown): void {
     throw new AvowError("receipt must be a signed receipt object");
   }
   const candidate = receipt as Record<string, unknown>;
-  for (const field of ["payload_hash", "public_key", "signature"] as const) {
+  for (const field of TEXT_FIELDS) {
     if (typeof candidate[field] !== "string") {
       throw new AvowError(`receipt.${field} must be a string`);
     }
@@ -114,6 +119,41 @@ function requireAcceptedSchema(receipt: object): void {
   if ((receipt as { schema?: unknown }).schema !== RECEIPT_SCHEMA) {
     throw new ReceiptSchemaMismatch("receipt schema is missing or unsupported");
   }
+}
+
+/** Whether a JSON value has every field of a receipt and no other. */
+function isWholeReceipt(value: object): value is SignedReceipt<JsonValue> {
+  const fields = value as Record<string, unknown>;
+  return (
+    Object.hasOwn(fields, "payload") &&
+    TEXT_FIELDS.every((name) => typeof fields[name] === "string") &&
+    Object.keys(fields).every((name) => RECEIPT_FIELDS.includes(name))
+  );
+}
+
+/**
+ * Read a receipt that arrives as text, such as a file or a response body.
+ *
+ * Use it instead of `JSON.parse`, which keeps the last copy of a field given
+ * twice and drops the others without a word. Someone could then put a false
+ * copy in front of a signed one: a person reads the first, and
+ * `verifySignature` accepts the last.
+ *
+ * Throws `InputInvalid` if the text is not exactly one receipt, and
+ * `ReceiptSchemaMismatch` if it names a schema other than `avow.receipt/v1`.
+ * These are the codes `avow verify` prints for the same file. It checks no
+ * signature, so pass the result to `verifySignature`.
+ */
+export function parseReceipt(text: string): SignedReceipt<JsonValue> {
+  const receipt = parseJsonText(text);
+  if (typeof receipt !== "object" || receipt === null) {
+    throw new InputInvalid("text is not a signed receipt");
+  }
+  requireAcceptedSchema(receipt);
+  if (!isWholeReceipt(receipt)) {
+    throw new InputInvalid("receipt has a missing, unknown or mistyped field");
+  }
+  return receipt;
 }
 
 /**
@@ -136,6 +176,9 @@ function signedMessage(snapshot: JsonValue): Uint8Array {
  * verify). The latter two both extend the published `SignatureInvalid` base.
  * A null or structurally malformed receipt (not an object, or an envelope field
  * that is not a string) raises the base `AvowError` with code `avow.error`.
+ *
+ * Read a receipt that arrives as text with `parseReceipt`. After `JSON.parse`, the
+ * first copy of a field given twice is already gone, so nothing here can notice it.
  *
  * Proves **who signed it** and **that it is unmodified**. Does NOT prove
  * *freshness* — that this is the first time the receipt has been presented, or

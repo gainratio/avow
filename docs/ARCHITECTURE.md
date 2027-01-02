@@ -9,11 +9,12 @@ prove, and how Avow compares with other signing tools. To try it first, see the
 You give Avow a JSON record and a private signing key. It writes the record in one
 canonical byte form (RFC 8785, so the same data always produces the same bytes), takes
 its SHA-256 fingerprint, and signs those bytes with Ed25519. The receipt holds the record,
-the fingerprint, the signer's public key, and the signature. A verifier recomputes the
-fingerprint, requires the signer to be the public key it was given separately (never the
-one inside the receipt), and checks the signature, all offline. An optional ledger chains
-receipts together. If you keep a copy of its head file somewhere else, a deleted, inserted,
-reordered, or cut-off entry is caught.
+the fingerprint, the signer's public key, and the signature. A verifier first makes sure that
+the file is exactly one receipt. (The next version also refuses one in which a field appears
+twice.) Then it recomputes the fingerprint, requires the signer to be the public key it was
+given separately (never the one inside the receipt), and checks the signature, all offline. An
+optional ledger chains receipts together. If you keep a copy of its head file somewhere else, a
+deleted, inserted, reordered, or cut-off entry is caught.
 
 ```mermaid
 flowchart LR
@@ -68,6 +69,7 @@ action-policy logic belong to their applications, not to Avow.
 | Python module | What it does |
 | --- | --- |
 | `src/avow/canonical.py` | RFC 8785 canonical JSON and the accepted JSON value domain |
+| `src/avow/_json_text.py` | The one place that refuses JSON text in which a field appears twice |
 | `src/avow/keys.py` | Ed25519 key generation, loading (with the permission check), and saving |
 | `src/avow/envelope.py` | The `avow.receipt/v1` receipt model and signing |
 | `src/avow/verify.py` | Receipt verification against a pinned public key |
@@ -100,8 +102,8 @@ action-policy logic belong to their applications, not to Avow.
   [quickstart](../QUICKSTART.md#use-the-cli-directly). Success codes go to standard
   output; error codes go to standard error, with exit code `2` (or `3` for
   `avow.ledger_recovery_required`).
-- **TypeScript:** `signPayload` and `verifySignature` from `@gainratio/avow`; see the
-  [TypeScript package](../ts/README.md).
+- **TypeScript:** `signPayload`, `parseReceipt` (for a receipt that arrives as text) and
+  `verifySignature` from `@gainratio/avow`; see the [TypeScript package](../ts/README.md).
 
 The JSON values Avow accepts, and why integers stay within ±(2^53 − 1), are listed in
 [supported JSON values](../QUICKSTART.md#supported-json-values).
@@ -131,7 +133,9 @@ gitignored here and must never be committed; share only the `.pub` file.
   and a final head you pinned somewhere the writer cannot rewrite.
 - **Refuses rather than warns:** any mismatch (altered record, wrong signer, bad
   signature, unknown receipt schema) raises a typed error with a stable `avow.*` code
-  and never returns a partial result. `avow sign` refuses a private key file that other
+  and never returns a partial result. From the next version on, a file in which a
+  field appears twice is refused too (`avow.input.invalid`), because programs don't agree on which
+  copy counts. `avow sign` refuses a private key file that other
   users can read (`avow.key_permissions_insecure`), and `avow ledger append` stops with
   `avow.ledger_recovery_required` when the ledger and its head file disagree.
 - **Not protected:** the truth or freshness of the record; a different version signed later by
@@ -204,6 +208,14 @@ not encryption or redaction.
   of the same record later. Both receipts verify, and neither shows when it was signed. If
   others need to know that the signer didn't change a record, give them its receipt, or the
   ledger head that covers it, on the day it is signed.
+- **Avow can only judge text that it reads itself.** If something else reads the text first, a field
+  that appears twice is already down to one copy, and Avow can't tell. `json.loads` and `JSON.parse`
+  do this. So do a web framework that hands you parsed JSON, and a Pydantic model that has a receipt
+  as one of its fields. Use the `avow` command, `SignedReceipt[...].model_validate_json(text)`, or
+  `parseReceipt(text)`.
+- **Your own Pydantic model can change what is checked.** Pydantic drops fields that it doesn't know
+  and converts types, unless the model sets `extra="forbid"` and `strict=True`. The check then covers
+  what is left, not the file.
 - **Not a replay defence.** A valid receipt verifies identically every time it is
   presented; Avow keeps no nonce, audience, or expiry state. Callers that need replay
   protection put those claims inside their own signed payload and check them after
@@ -257,6 +269,10 @@ Python ledger, and the refusal of group- or other-readable key files. The broken
 alias. Its TypeScript half refuses malformed receipts with a fixed code, needs Node.js
 22.22.2, and updates `canonicalize`, Vitest, TypeScript, and jsdom. That half is in this
 repository and not on npm yet.
+
+**In this repository, not released yet:** refusing a file in which a field appears twice, and
+`parseReceipt` in TypeScript. `0.6.0` and older use the last copy. See
+[SECURITY.md](../SECURITY.md#a-field-that-appears-twice).
 
 **Not shipped:** KMS or HSM support for signing keys. Replay protection stays with the
 caller by design; see

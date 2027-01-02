@@ -15,6 +15,8 @@ from pathlib import Path
 
 import pytest
 
+from avow import generate_signing_key, save_public_key, sign_payload
+
 _ROOT = Path(__file__).resolve().parents[1]
 _README = _ROOT / "README.md"
 _QUICKSTART = _ROOT / "QUICKSTART.md"
@@ -191,3 +193,20 @@ def test_should_print_exactly_the_documented_python_output_with_network_disabled
         exec(compile(source, "QUICKSTART.md", "exec"), {})  # noqa: S102 - the example is the subject
     # Then the quickstart shows the real output
     assert printed.getvalue() == documented
+
+
+def test_should_read_a_receipt_file_the_way_the_quickstart_shows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Given a receipt file and its signer's public key, where the quickstart's commands put them
+    monkeypatch.chdir(tmp_path)
+    key = generate_signing_key()
+    save_public_key(key, path=Path("signing.key.pub"))
+    receipt = sign_payload({"decision": "approved"}, key)
+    Path("receipt.json").write_text(receipt.model_dump_json(), encoding="utf-8")
+    # When the example for a receipt file, the second one, runs beside them
+    section = _section("## Use it from Python", _QUICKSTART.read_text(encoding="utf-8"))
+    _, source = re.findall(r"^```python\n(.*?)^```$", section, re.MULTILINE | re.DOTALL)
+    exec(compile(source, "QUICKSTART.md", "exec"), {})  # noqa: S102 - the example is the subject
+    # Then it prints the record that was signed
+    assert capsys.readouterr().out == "{'decision': 'approved'}\n"

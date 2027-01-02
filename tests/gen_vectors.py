@@ -14,8 +14,8 @@ Emits four deterministic files replayed byte-for-byte by both the Python kernel 
 * ``testdata/vectors/invalid.json`` — values both kernels must reject rather than
   silently canonicalize differently.
 * ``testdata/vectors/receipt_texts.json`` — whole receipts as text, each with the code that
-  ``avow verify`` prints for it. Both kernels must give that code. The signed copy of a
-  repeated field is always the last one, so no other check can catch it.
+  ``avow verify`` prints for it. Both kernels must give that code. When a signed field is
+  repeated, the signed copy is the last one, so no other check can catch it.
 """
 
 from __future__ import annotations
@@ -141,6 +141,12 @@ def _insert(extra: str, *, before: str, text: str) -> str:
     return text.replace(before, extra + before)
 
 
+def _escaped_colon_text() -> str:
+    """A genuine receipt that writes a colon as an escape, so counting plain colons misleads."""
+    receipt = _receipt_text({"approved_by": "dana", "note": "approver: dana"})
+    return receipt.replace("approver:", "approver\\u003a")
+
+
 def _genuine_texts() -> dict[str, str]:
     """Genuine receipts that repeat no field, even when they look as if they did."""
     genuine = _receipt_text(_APPROVAL)
@@ -160,22 +166,31 @@ def _genuine_texts() -> dict[str, str]:
         "untouched": genuine,
         "spread_over_lines": json.dumps(json.loads(genuine), indent=2, separators=(",", " : ")),
         "sealed_before_schema": genuine.replace('"schema":"avow.receipt/v1",', ""),
+        "colon_written_as_an_escape": _escaped_colon_text(),
         **{name: _receipt_text(subject) for name, subject in subjects.items()},
     }
 
 
 def _repeated_texts() -> dict[str, str]:
-    """Genuine receipts with another copy of one field put in front of the signed one."""
+    """Genuine receipts that give one field more than once."""
     genuine, approver = _receipt_text(_APPROVAL), '"approved_by":"dana"'
     forged = '"approved_by":"mallory",'
     return {
         "payload_field_twice": _insert(forged, before=approver, text=genuine),
         "payload_field_three_times": _insert(forged * 2, before=approver, text=genuine),
         "same_value_twice": _insert(f"{approver},", before=approver, text=genuine),
+        "repeat_behind_an_escaped_colon": _insert(
+            forged, before=approver, text=_escaped_colon_text()
+        ),
+        # A reader that gets this quote or this last backslash wrong takes the repeat for a string.
+        "repeat_behind_a_quote_and_a_backslash": _insert(
+            forged, before=approver, text=_receipt_text({"agent": '"C:\\', "approved_by": "dana"})
+        ),
         "escaped_name": _insert('"approved\\u005fby":"eve",', before=approver, text=genuine),
         "field_deep_in_a_list": _insert('"name":"x",', before='"name":"e2e"', text=genuine),
         "whole_payload_twice": _insert('"payload":{"id":1},', before='"payload":', text=genuine),
         "signature_twice": _insert('"signature":"00",', before='"signature":', text=genuine),
+        "schema_twice": _insert('"schema":"avow.receipt/v2",', before='"signature":', text=genuine),
         "proto_twice": _insert(
             '"__proto__":1,', before='"__proto__":2', text=_receipt_text({"__proto__": 2})
         ),

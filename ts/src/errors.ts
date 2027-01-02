@@ -17,6 +17,15 @@ export class AvowError extends Error {
   }
 }
 
+/**
+ * Text is not exactly one receipt: it isn't JSON, or a field is missing,
+ * unknown, of the wrong type or given twice. `avow verify` prints the same code
+ * for such a file.
+ */
+export class InputInvalid extends AvowError {
+  public override readonly code = "avow.input.invalid";
+}
+
 /** Payload could not be canonicalized to RFC 8785 JCS bytes. */
 export class CanonicalizationFailed extends AvowError {
   public override readonly code = "avow.canonicalization_failed";

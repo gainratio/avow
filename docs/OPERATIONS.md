@@ -90,6 +90,18 @@ configuration, lock, size, read, parse, integrity, and head-read failures exit `
 Recovery-required state exits `3`; a failed head installation is deliberately
 translated to that same recovery code because the ledger entry may already be durable.
 
+A file in which a field appears twice gets the code for any damage to that kind of file:
+
+| File | Code |
+| --- | --- |
+| a receipt, or a record to sign | `avow.input.invalid` |
+| a ledger line | `avow.ledger_entry_malformed` |
+| the head file, in `avow ledger verify` | `avow.ledger_head_unreadable` |
+| the head file, in `avow ledger append` | `avow.ledger_recovery_required` |
+
+`0.6.0` and older use the last copy instead of refusing. See
+[SECURITY.md](../SECURITY.md#a-field-that-appears-twice).
+
 Applications should branch on typed `AvowError.code` values in Python/TypeScript and
 on the stable command code plus exit status at the process boundary. Do not match
 human-readable exception messages.
@@ -104,6 +116,10 @@ Python and TypeScript share one portable `JsonValue`/I-JSON-compatible domain:
 - finite numbers whose integer-valued members stay within ±(2^53−1);
 - booleans; and
 - `null`.
+
+An object gives each field once. Two names are the same field if they are equal after JSON escapes
+are decoded, so `"id"` and `"\u0069d"` are. Names that differ in case or in Unicode form are
+different fields.
 
 Every new receipt carries the envelope schema `avow.receipt/v1`. A receipt with no
 `schema` key is the form avow `0.4.x` and older sealed; it still verifies, under the same

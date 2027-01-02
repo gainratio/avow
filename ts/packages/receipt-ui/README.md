@@ -55,6 +55,10 @@ import { ReceiptPanel } from "@gainratio/receipt-ui";
 />;
 ```
 
+If the receipt arrives as text, read it with avow's `parseReceipt(text)`, not `JSON.parse`. If a
+field appears twice, `JSON.parse` drops a copy without telling you, and this component can't know.
+`parseReceipt` isn't on npm yet; it comes with the next version of `@gainratio/avow`.
+
 `ReceiptBadge` takes the same `receipt` / `expectedPublicKey` / `verify` props
 and renders just the one-line verdict; `ReceiptPanel` adds the envelope metadata
 (algorithm, shortened signer key, payload hash, signature) and the payload body.

@@ -100,6 +100,29 @@ original: {'service': 'checkout-api', 'decision': 'approved'} -> verified
 altered:  {'service': 'checkout-api', 'decision': 'rejected'} -> refused: avow.payload_hash_mismatch
 ```
 
+To check a receipt file that someone sent you, let Avow read the text. This uses the files made by
+the commands above:
+
+```python
+from pathlib import Path
+
+from avow import SignedReceipt, read_public_key, verify_receipt
+from avow.canonical import JsonValue
+
+text = Path("receipt.json").read_bytes()
+receipt = SignedReceipt[JsonValue].model_validate_json(text)
+verify_receipt(receipt, expected_public_key=read_public_key(Path("signing.key.pub")))
+print(receipt.payload)
+```
+
+If the file isn't exactly one receipt, you get Pydantic's `ValidationError`. If the receipt doesn't
+check out, you get an `AvowError`, as above.
+
+Don't call `json.loads` first. If a field appears twice, it drops a copy without telling you, and Avow
+never sees it. If you use your own Pydantic model in place of `JsonValue`, set `extra="forbid"` and
+`strict=True` on it. Otherwise Pydantic drops fields it doesn't know and converts types, and the
+check covers the result, not the file.
+
 ## Supported JSON values
 
 A record can be any JSON value: an object, array, string, number, boolean, or `null`. A few
@@ -110,6 +133,9 @@ same way:
 - `NaN` and infinities;
 - broken Unicode (a lone UTF-16 surrogate) in a string or key;
 - object keys that are not strings.
+
+The next version also refuses a file in which a field appears twice, because programs don't agree
+on which copy counts.
 
 From Python you can also sign a frozen Pydantic model. A model that can still be changed is
 refused. Avow makes its own copy before signing, so later changes to your object don't matter.
@@ -127,6 +153,9 @@ just try again. Follow [ledger recovery](docs/OPERATIONS.md#ledger-recovery).
 ## What this proves
 
 Checking a receipt proves the record is unchanged and was signed by the key you supplied.
+In `0.6.0` and older, [a field that appears twice](SECURITY.md#a-field-that-appears-twice) can slip
+through: the check uses the last copy. The next version refuses such a file.
+
 Checking a ledger also proves that every entry is signed, and that the entries and their order are
 the same as when the head file you supplied was written.
 

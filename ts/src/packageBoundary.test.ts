@@ -18,6 +18,7 @@ const PUBLIC_MODULES = [
 const PUBLIC_EXPORTS = [
   "AvowError",
   "CanonicalizationFailed",
+  "InputInvalid",
   "JsonValue",
   "PayloadHashMismatch",
   "RECEIPT_SCHEMA",
@@ -29,6 +30,7 @@ const PUBLIC_EXPORTS = [
   "canonicalBytes",
   "contentHash",
   "generateSeedHex",
+  "parseReceipt",
   "publicKeyHex",
   "signPayload",
   "verifySignature",
@@ -57,6 +59,10 @@ const PACKED_FILES = [
   "package/dist/index.d.ts.map",
   "package/dist/index.js",
   "package/dist/index.js.map",
+  "package/dist/jsonText.d.ts",
+  "package/dist/jsonText.d.ts.map",
+  "package/dist/jsonText.js",
+  "package/dist/jsonText.js.map",
   "package/dist/keys.d.ts",
   "package/dist/keys.d.ts.map",
   "package/dist/keys.js",
@@ -179,6 +185,19 @@ describe("standalone Avow package boundary", () => {
     for (const forbidden of FORBIDDEN_TERMS) {
       expect(source).not.toContain(forbidden);
     }
+  });
+
+  it("runs the README sample, which reads the receipt from its text", () => {
+    runPackageManager(["build"]);
+    const readme = readFileSync(join(PACKAGE_ROOT, "README.md"), "utf8");
+    const sample = /```ts\n([\s\S]*?)```/.exec(readme)?.[1] ?? "";
+    expect(sample).toContain("parseReceipt(text)");
+    const printed = execFileSync(
+      process.execPath,
+      ["--input-type=module", "--eval", sample],
+      { cwd: PACKAGE_ROOT, encoding: "utf8" },
+    );
+    expect(printed).toBe("signed and checked: { artifact: 'sha256:abc' }\n");
   });
 
   it("packs only metadata, documentation, license, and the built kernel", () => {

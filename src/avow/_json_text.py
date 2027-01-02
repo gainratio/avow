@@ -13,6 +13,8 @@ from typing import Self
 from pydantic import BaseModel, ValidationError
 from pydantic_core import InitErrorDetails, PydanticCustomError
 
+from avow.errors import AvowError
+
 type JsonText = str | bytes | bytearray
 
 
@@ -34,11 +36,21 @@ def refuse_repeated_fields(text: JsonText) -> None:
 
 
 class JsonTextModel(BaseModel):
-    """A model whose JSON text may give each field only once."""
+    """A model whose JSON text may give each field only once.
+
+    Only a model that is handed the text can tell. One that is a field of another model, or
+    that is built from what ``json.loads`` returned, never sees more than the last copy."""
 
     @classmethod
     def model_validate_json(cls, json_data: JsonText, **options: object) -> Self:
-        """Validate exactly as Pydantic does, then refuse text that repeats a field."""
-        model = super().model_validate_json(json_data, **options)  # type: ignore[arg-type]
+        """Validate exactly as Pydantic does, and refuse text that repeats a field.
+
+        ``options`` are Pydantic's own. Their names differ between the versions Avow supports."""
+        try:
+            model = super().model_validate_json(json_data, **options)  # type: ignore[arg-type]
+        except AvowError:
+            # The model judged the last copy of some field. If there are two, say that instead.
+            refuse_repeated_fields(json_data)
+            raise
         refuse_repeated_fields(json_data)
         return model

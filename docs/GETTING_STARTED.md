@@ -98,6 +98,7 @@ installed wheel, and artifact builds. They are in
 | Path | What it is |
 | --- | --- |
 | `src/avow/canonical.py` | Turns JSON into one fixed byte form (RFC 8785) and hashes it |
+| `src/avow/_json_text.py` | Refuses JSON text in which a field appears twice |
 | `src/avow/envelope.py` | The receipt format, signing, and signature checks |
 | `src/avow/verify.py` | `verify_receipt`: the offline check against a pinned public key |
 | `src/avow/keys.py` | Key generation, saving, and loading (refuses loosely permissioned keys) |

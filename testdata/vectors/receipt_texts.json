@@ -17,6 +17,11 @@
       "text": "{\"payload\":{\"approved_by\":\"dana\",\"checks\":[{\"name\":\"unit\"},{\"name\":\"e2e\"}],\"release\":\"checkout-api 2.4.1\"},\"payload_hash\":\"sha256:6a987e6f80e8c9fb00322ecc243ae0c2be9a1346bfbebc526fe47b342e0ddc3c\",\"public_key\":\"8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c\",\"signature\":\"fd71c99b5e2d714565fc83d27b2cbac78c731fe222479d3f1f54048e1fa01d83e9ab940ba077e416d6ad3353a787f79e23b7d23806f7837e75a3ea1de6c6130e\"}"
     },
     {
+      "name": "colon_written_as_an_escape",
+      "code": "avow.verify.ok",
+      "text": "{\"payload\":{\"approved_by\":\"dana\",\"note\":\"approver\\u003a dana\"},\"payload_hash\":\"sha256:e90e23d293031532b891f2d67130d2d06bfafd0b25e3443ab11bb090eb075ff6\",\"public_key\":\"8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c\",\"schema\":\"avow.receipt/v1\",\"signature\":\"b4f04e1d7ec0071959e8091bff44678712d8efc390afd4530afddd77edfcce0306513ce60600518ffe843f9af9682087b8fa6ea46a2e576cbbd72d92ece05206\"}"
+    },
+    {
       "name": "colon_inside_a_string",
       "code": "avow.verify.ok",
       "text": "{\"payload\":{\"approved_by\":\"dana\",\"note\":\"approved_by: mallory\"},\"payload_hash\":\"sha256:acf78511f950fcbb156b7fef71907037c8a6b371f8c27b4324a609471ffe4338\",\"public_key\":\"8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c\",\"schema\":\"avow.receipt/v1\",\"signature\":\"4f1f3b28ceb8200a5198bf9882c9f9c3f5faacb56b42c1370329d5bc79c448763f0b96928c812000b248d11dfd6bebcd6a284c3b73accfd31cf4f8a8ae1d9807\"}"
@@ -92,6 +97,16 @@
       "text": "{\"payload\":{\"approved_by\":\"dana\",\"approved_by\":\"dana\",\"checks\":[{\"name\":\"unit\"},{\"name\":\"e2e\"}],\"release\":\"checkout-api 2.4.1\"},\"payload_hash\":\"sha256:6a987e6f80e8c9fb00322ecc243ae0c2be9a1346bfbebc526fe47b342e0ddc3c\",\"public_key\":\"8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c\",\"schema\":\"avow.receipt/v1\",\"signature\":\"fd71c99b5e2d714565fc83d27b2cbac78c731fe222479d3f1f54048e1fa01d83e9ab940ba077e416d6ad3353a787f79e23b7d23806f7837e75a3ea1de6c6130e\"}"
     },
     {
+      "name": "repeat_behind_an_escaped_colon",
+      "code": "avow.input.invalid",
+      "text": "{\"payload\":{\"approved_by\":\"mallory\",\"approved_by\":\"dana\",\"note\":\"approver\\u003a dana\"},\"payload_hash\":\"sha256:e90e23d293031532b891f2d67130d2d06bfafd0b25e3443ab11bb090eb075ff6\",\"public_key\":\"8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c\",\"schema\":\"avow.receipt/v1\",\"signature\":\"b4f04e1d7ec0071959e8091bff44678712d8efc390afd4530afddd77edfcce0306513ce60600518ffe843f9af9682087b8fa6ea46a2e576cbbd72d92ece05206\"}"
+    },
+    {
+      "name": "repeat_behind_a_quote_and_a_backslash",
+      "code": "avow.input.invalid",
+      "text": "{\"payload\":{\"agent\":\"\\\"C:\\\\\",\"approved_by\":\"mallory\",\"approved_by\":\"dana\"},\"payload_hash\":\"sha256:a08196be6f2d5ae0c8a9b99a473ebfa94ca4c546518f0f55bccd1c6a334cb889\",\"public_key\":\"8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c\",\"schema\":\"avow.receipt/v1\",\"signature\":\"c2d29b7ad89db60e7253a932ffee1cd211daf84c94f3cbefb5efe91c6bce1a0da09b09d4fdd5ece4111303744d51802a3f125d12002c29072bbd0a85fbda880f\"}"
+    },
+    {
       "name": "escaped_name",
       "code": "avow.input.invalid",
       "text": "{\"payload\":{\"approved\\u005fby\":\"eve\",\"approved_by\":\"dana\",\"checks\":[{\"name\":\"unit\"},{\"name\":\"e2e\"}],\"release\":\"checkout-api 2.4.1\"},\"payload_hash\":\"sha256:6a987e6f80e8c9fb00322ecc243ae0c2be9a1346bfbebc526fe47b342e0ddc3c\",\"public_key\":\"8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c\",\"schema\":\"avow.receipt/v1\",\"signature\":\"fd71c99b5e2d714565fc83d27b2cbac78c731fe222479d3f1f54048e1fa01d83e9ab940ba077e416d6ad3353a787f79e23b7d23806f7837e75a3ea1de6c6130e\"}"
@@ -110,6 +125,11 @@
       "name": "signature_twice",
       "code": "avow.input.invalid",
       "text": "{\"payload\":{\"approved_by\":\"dana\",\"checks\":[{\"name\":\"unit\"},{\"name\":\"e2e\"}],\"release\":\"checkout-api 2.4.1\"},\"payload_hash\":\"sha256:6a987e6f80e8c9fb00322ecc243ae0c2be9a1346bfbebc526fe47b342e0ddc3c\",\"public_key\":\"8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c\",\"schema\":\"avow.receipt/v1\",\"signature\":\"00\",\"signature\":\"fd71c99b5e2d714565fc83d27b2cbac78c731fe222479d3f1f54048e1fa01d83e9ab940ba077e416d6ad3353a787f79e23b7d23806f7837e75a3ea1de6c6130e\"}"
+    },
+    {
+      "name": "schema_twice",
+      "code": "avow.input.invalid",
+      "text": "{\"payload\":{\"approved_by\":\"dana\",\"checks\":[{\"name\":\"unit\"},{\"name\":\"e2e\"}],\"release\":\"checkout-api 2.4.1\"},\"payload_hash\":\"sha256:6a987e6f80e8c9fb00322ecc243ae0c2be9a1346bfbebc526fe47b342e0ddc3c\",\"public_key\":\"8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c\",\"schema\":\"avow.receipt/v1\",\"schema\":\"avow.receipt/v2\",\"signature\":\"fd71c99b5e2d714565fc83d27b2cbac78c731fe222479d3f1f54048e1fa01d83e9ab940ba077e416d6ad3353a787f79e23b7d23806f7837e75a3ea1de6c6130e\"}"
     },
     {
       "name": "proto_twice",

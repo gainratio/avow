@@ -16,7 +16,10 @@ With Avow, you sign the approval when you make it. The customer gets one small f
 and your public key. They can check on their own computer, with no internet, that this is exactly
 what you signed. If one word was changed along the way, the check fails.
 
-You can use it from the command line, from Python, or from TypeScript.
+In 0.6.0 and older, [a field that appears twice](SECURITY.md#a-field-that-appears-twice) can slip
+through: the check uses the last copy. The next version refuses such a file.
+
+Use it from the command line, Python, or TypeScript.
 
 ## Try it
 
@@ -61,12 +64,12 @@ exit code: 2
 ```
 
 `signing.key` is your private key, so keep it to yourself. `signing.key.pub` is your public key.
-Give it to the people who will check your receipts, but don't send it in the same message as the
-receipt, or someone could swap both.
+Give it to the people who will check your receipts, but not in the same message as the receipt, or
+someone could swap both.
 
 Now put your own record in `decision.json`.
-[Almost any JSON](QUICKSTART.md#supported-json-values) works. To sign from your own code, see
-[the Python example](QUICKSTART.md#use-it-from-python) or the
+[Almost any JSON](QUICKSTART.md#supported-json-values) works. To sign from code, see the
+[Python example](QUICKSTART.md#use-it-from-python) or the
 [TypeScript package](ts/README.md) (`npm install @gainratio/avow`, Node.js 22.13 or newer).
 
 ## When to use it

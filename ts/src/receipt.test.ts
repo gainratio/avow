@@ -11,6 +11,7 @@ import {
 } from "./errors.js";
 import { generateSeedHex, publicKeyHex } from "./keys.js";
 import {
+  parseReceipt,
   RECEIPT_SCHEMA,
   type SignedReceipt,
   signPayload,
@@ -30,13 +31,19 @@ interface ReceiptVectors {
   receipts: ReceiptVector[];
 }
 
-const data: ReceiptVectors = JSON.parse(
-  readFileSync(
-    new URL("../../testdata/vectors/receipts.json", import.meta.url),
-    "utf8",
-  ),
-);
+interface ReceiptTextVectors {
+  public_key: string;
+  texts: { name: string; code: string; text: string }[];
+}
+
+function readVectors<T>(name: string): T {
+  const file = new URL(`../../testdata/vectors/${name}`, import.meta.url);
+  return JSON.parse(readFileSync(file, "utf8")) as T;
+}
+
+const data = readVectors<ReceiptVectors>("receipts.json");
 const receiptVectors = data.receipts;
+const receiptTexts = readVectors<ReceiptTextVectors>("receipt_texts.json");
 
 const WRONG_KEY =
   "0000000000000000000000000000000000000000000000000000000000000000";
@@ -241,6 +248,46 @@ describe("malformed receipts fail closed with a coded error", () => {
     await expect(
       verifySignature(malformed, receipt.public_key),
     ).rejects.toMatchObject({ code: "avow.error" });
+  });
+});
+
+/** The code that this package gives for a receipt text, success included. */
+async function codeFor(text: string, publicKey: string): Promise<string> {
+  try {
+    await verifySignature(parseReceipt(text), publicKey);
+    return "avow.verify.ok";
+  } catch (error) {
+    if (error instanceof AvowError) return error.code;
+    throw error;
+  }
+}
+
+describe("a receipt that arrives as text gets the answer of `avow verify`", () => {
+  it("reads every text that the Python suite reads", () => {
+    expect(receiptTexts.texts.length).toBe(34);
+  });
+
+  it.each(receiptTexts.texts)("$name: $code", async ({ text, code }) => {
+    expect(await codeFor(text, receiptTexts.public_key)).toBe(code);
+  });
+
+  it("refuses another schema while reading, before any signature is checked", async () => {
+    const receipt = await signPayload({ state: "sealed" }, data.seed_hex);
+    const text = JSON.stringify({ ...receipt, schema: "avow.receipt/v2" });
+    expect(() => parseReceipt(text)).toThrow(ReceiptSchemaMismatch);
+  });
+
+  it("refuses nesting too deep to read with a code, not a RangeError", async () => {
+    const receipt = await signPayload("deep", data.seed_hex);
+    const deep = "[".repeat(100_000) + "]".repeat(100_000);
+    const text = JSON.stringify(receipt).replace('"deep"', deep);
+    expect(await codeFor(text, receipt.public_key)).toBe("avow.input.invalid");
+  });
+
+  it("reads a very long string, which one pattern for a whole string cannot", async () => {
+    const receipt = await signPayload("x".repeat(16_000_000), data.seed_hex);
+    const text = JSON.stringify(receipt);
+    expect(await codeFor(text, receipt.public_key)).toBe("avow.verify.ok");
   });
 });
 

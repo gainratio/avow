@@ -4,6 +4,25 @@ All notable standalone Avow changes will be recorded here.
 
 ## [Unreleased]
 
+### Security
+
+- **A file that gives the same field twice is refused.** When a JSON file gives a field twice, most
+  programs keep the last copy and don't mention the first. Avow did the same. So someone could put a
+  false copy in front of a signed one, and `avow verify` still printed `avow.verify.ok`. Now
+  `avow verify`, `avow sign`, the ledger commands, and `SignedReceipt[...].model_validate_json` in
+  Python refuse such a file. It doesn't matter how deep the field is, or whether one of the two names
+  is written with JSON escapes. `avow verify` and `avow sign` print `avow.input.invalid`, as they do
+  for any other file that isn't valid. Receipts made by older versions still verify.
+  [SECURITY.md](SECURITY.md#a-field-that-appears-twice) says who is affected and what to do until
+  this is released.
+
+### Added
+
+- **TypeScript: `parseReceipt(text)`.** Use it instead of `JSON.parse` for a receipt that arrives as
+  text. It refuses text that isn't JSON, a field that appears twice, and a missing, unknown or
+  mistyped field. Each raises the new `InputInvalid`, with the code that `avow verify` prints,
+  `avow.input.invalid`.
+
 ## [0.6.0]
 
 This is a minor release under pre-1.0 SemVer: removing a public export and raising the

@@ -4,6 +4,7 @@ export { canonicalBytes, contentHash, type JsonValue } from "./canonical.js";
 export {
   AvowError,
   CanonicalizationFailed,
+  InputInvalid,
   PayloadHashMismatch,
   ReceiptSchemaMismatch,
   SignatureBytesInvalid,
@@ -12,6 +13,7 @@ export {
 } from "./errors.js";
 export { generateSeedHex, publicKeyHex } from "./keys.js";
 export {
+  parseReceipt,
   RECEIPT_SCHEMA,
   type SignedReceipt,
   signPayload,

@@ -10,6 +10,43 @@ on PyPI, and `0.5.3` of `@gainratio/avow` on npm, where `0.6.0` has not been pub
 (checked 1 January 2027). Python releases `0.1.0` through `0.4.1` are not supported: they
 also installed stray `assay/` and `writ/` folders, and they are yanked on PyPI.
 
+## A field that appears twice
+
+**In `0.6.0` and older, Avow can say "ok" to a file that gives the same field twice.** That covers
+every version on PyPI and npm today. The next version refuses such a file.
+
+When a JSON file gives a field twice, most programs keep the last copy and don't mention the
+first. Avow did the same. So someone who can change a receipt on its way to you, even without a
+key, can put a false copy in front of the real one:
+
+```json
+{"payload": {"approved_by": "mallory", "approved_by": "dana"}, "payload_hash": "..."}
+```
+
+Avow checks `dana`, the copy that was signed, and prints `avow.verify.ok`. A person who opens the
+file may read `mallory`. Signing has the same problem: `avow sign` signs the last copy, which may
+not be the one you read.
+
+**You are affected if** a person, or a program that keeps the first copy, reads the file itself. It
+can be a receipt that Avow said "ok" to, or a record that someone else wrote and you sign.
+
+**You are not affected if** your program uses the record that Avow hands back, `receipt.payload`.
+That is always the copy that was signed. Nobody can sign as you this way. Avow itself never writes a
+field twice, so the receipts it made stay valid.
+
+**Until the next version is out,** read what Avow reads instead of the file itself. This prints
+only the last copy of each field:
+
+```bash
+python3 -m json.tool receipt.json
+```
+
+**From the next version on,** the `avow` command refuses such a file; `avow verify` and `avow sign`
+print `avow.input.invalid`. In your own code, let Avow read the text. Use
+`SignedReceipt[...].model_validate_json(text)` in Python and `parseReceipt(text)` in TypeScript. If
+`json.loads`, `JSON.parse` or a web framework reads it first, the false copy is already gone and Avow
+can't warn you.
+
 ## Report a vulnerability
 
 Use GitHub's private vulnerability reporting for this repository when it is available.
