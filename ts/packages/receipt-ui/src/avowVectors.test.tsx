@@ -69,6 +69,11 @@ describe("ReceiptBadge against avow's shared receipt vectors", () => {
     await expectVerdict(legacy, file.public_key, "invalid");
   });
 
+  it("renders INVALID when the app's own id sits beside the receipt", async () => {
+    const row = { id: 7, ...vector };
+    await expectVerdict(row, file.public_key, "invalid");
+  });
+
   it("renders VERIFIED for a receipt sealed by avow 0.4.1 (no schema)", async () => {
     // Frozen output of the released @edgeproc/avow@0.4.1; avow >= 0.5.3 accepts
     // the schema-less legacy form, and this package shows avow's verdict as-is.

@@ -76,11 +76,6 @@ def _ledger_commands(folder: Path) -> tuple[tuple[str, ...], tuple[str, ...]]:
     )
 
 
-def _first_paragraph(markdown: str) -> str:
-    blocks = re.split(r"\n\s*\n", markdown)
-    return next(block.replace("\n", " ") for block in blocks if not block.startswith("#"))
-
-
 def _first_runnable_block(markdown: str) -> tuple[str, ...]:
     block = re.search(r"```(?:bash|sh)\n(.*?)```", markdown, re.DOTALL)
     assert block is not None
@@ -175,11 +170,10 @@ def test_should_open_readme_with_one_clear_product_identity() -> None:
     markdown = _readme()
     # When its identity and plain-language explanation are read
     assert re.findall(r"^# .+$", markdown, re.MULTILINE) == ["# Avow"]
-    tagline = _first_paragraph(markdown).lower()
     story = " ".join(_story(markdown).lower().split())
     # Then it explains the complete plain-language purpose without leading jargon
-    assert all(term in tagline for term in ("json", "receipt", "check offline"))
-    assert all(term in story for term in ("public key", "no internet", "exactly what you signed"))
+    terms = ("one small file, the receipt", "public key", "no internet", "exactly what you signed")
+    assert all(term in story for term in terms)
 
 
 def test_should_put_one_line_install_before_internals_and_keep_the_evidence_loop() -> None:

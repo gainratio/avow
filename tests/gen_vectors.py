@@ -2,7 +2,7 @@
 
 Run:  uv run python tests/gen_vectors.py
 
-Emits three deterministic files replayed byte-for-byte by both the Python kernel tests
+Emits four deterministic files replayed byte-for-byte by both the Python kernel tests
 (``tests/test_vectors.py``) and P1's TypeScript ``@gainratio/avow`` conformance suite:
 
 * ``testdata/vectors/canonical.json`` — RFC 8785 canonical bytes + ``sha256:`` hashes
@@ -13,6 +13,8 @@ Emits three deterministic files replayed byte-for-byte by both the Python kernel
   seed reproduces byte-identical signatures (Ed25519 is deterministic).
 * ``testdata/vectors/invalid.json`` — values both kernels must reject rather than
   silently canonicalize differently.
+* ``testdata/vectors/receipt_texts.json`` — whole receipts as text, each with the code that
+  both kernels must give for it. ``tests/receipt_texts.py`` makes them.
 """
 
 from __future__ import annotations
@@ -21,14 +23,12 @@ import json
 from pathlib import Path
 
 from nacl.signing import SigningKey
+from receipt_texts import TEST_SEED, receipt_texts
 
 from avow import canonical_bytes, content_hash, public_key_hex, sign_payload
 from avow.canonical import JsonValue
 
 _VECTORS_DIR = Path(__file__).resolve().parent.parent / "testdata" / "vectors"
-# NON-SECRET, TEST-ONLY seed. Published deliberately so any language binding can
-# reproduce byte-identical signatures. Never used to sign anything real.
-_TEST_SEED = b"\x01" * 32
 
 
 def _float_payload() -> dict[str, JsonValue]:
@@ -96,7 +96,7 @@ def _receipt_subjects() -> tuple[JsonValue, ...]:
 
 
 def _receipt_vector(subject: JsonValue) -> dict[str, JsonValue]:
-    key = SigningKey(_TEST_SEED)
+    key = SigningKey(TEST_SEED)
     receipt = sign_payload(subject, key)
     return {
         "schema": receipt.receipt_schema,
@@ -128,9 +128,9 @@ def _write(name: str, data: object, *, ensure_ascii: bool = False) -> None:
 
 
 def _receipt_document() -> dict[str, JsonValue]:
-    key = SigningKey(_TEST_SEED)
+    key = SigningKey(TEST_SEED)
     return {
-        "seed_hex": _TEST_SEED.hex(),
+        "seed_hex": TEST_SEED.hex(),
         "public_key": public_key_hex(key),
         "receipts": [_receipt_vector(subject) for subject in _receipt_subjects()],
     }
@@ -148,6 +148,7 @@ def main() -> int:
     _write("canonical.json", canonical)
     _write("receipts.json", _receipt_document())
     _write("invalid.json", _invalid_vectors(), ensure_ascii=True)
+    _write("receipt_texts.json", receipt_texts(), ensure_ascii=True)
     return 0
 
 

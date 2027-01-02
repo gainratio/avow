@@ -14,9 +14,11 @@ branches on its keys or meaning."""
 from __future__ import annotations
 
 import copy
+from binascii import unhexlify
 from collections.abc import Mapping
 from typing import Final, Literal, overload
 
+from nacl.bindings import crypto_core_ed25519_BYTES, crypto_core_ed25519_is_valid_point
 from nacl.exceptions import BadSignatureError
 from nacl.signing import SigningKey, VerifyKey
 from pydantic import (
@@ -26,12 +28,19 @@ from pydantic import (
     SerializerFunctionWrapHandler,
     TypeAdapter,
     ValidationError,
+    ValidationInfo,
+    ValidatorFunctionWrapHandler,
+    field_validator,
     model_serializer,
     model_validator,
 )
+from pydantic import JsonValue as PydanticJsonValue
+from pydantic_core import PydanticCustomError
 
+from avow._json_text import JsonTextModel
 from avow.canonical import JsonValue, canonical_bytes, content_hash
 from avow.errors import (
+    CanonicalizationFailed,
     PayloadHashMismatch,
     ReceiptSchemaMismatch,
     SignatureBytesInvalid,
@@ -51,9 +60,14 @@ LEGACY_RECEIPT_SCHEMA: Final = None
 _ACCEPTED_SCHEMAS: Final = (RECEIPT_SCHEMA, LEGACY_RECEIPT_SCHEMA)
 _SCHEMA_KEYS: Final = ("schema", "receipt_schema")
 _MISSING: Final = object()
+# The two names for "any JSON". Pydantic hands such a record over exactly as it arrived.
+_ANY_RECORD: Final = (JsonValue, PydanticJsonValue)
+# How many lists and objects a value in a record may sit inside. Pydantic refuses to read JSON
+# text with more than 200, and the receipt around a record is one of them.
+MAX_RECORD_DEPTH: Final = 199
 
 
-class SignedReceipt[SubjectT: Subject](BaseModel):
+class SignedReceipt[SubjectT: Subject](JsonTextModel):
     """A signed subject: the subject plus its content-hash, public key and signature.
 
     The envelope is generic over ``SubjectT`` and never inspects subject fields. It
@@ -80,6 +94,18 @@ class SignedReceipt[SubjectT: Subject](BaseModel):
             raise ReceiptSchemaMismatch("receipt schema is missing or unsupported")
         return value
 
+    @field_validator("payload", mode="wrap")
+    @classmethod
+    def require_unchanged_record(
+        cls, arrived: JsonValue, handler: ValidatorFunctionWrapHandler, info: ValidationInfo
+    ) -> Subject:
+        """Refuse JSON text that the payload's own type would change before it is checked."""
+        if info.mode != "json" or cls.model_fields["payload"].annotation in _ANY_RECORD:
+            return handler(arrived)  # type: ignore[no-any-return]
+        payload: Subject = handler(copy.deepcopy(arrived))  # its validators may edit their input
+        _require_same_record(arrived, payload)
+        return payload
+
     @model_serializer(mode="wrap")
     def omit_legacy_schema(self, handler: SerializerFunctionWrapHandler) -> object:
         """Write a legacy receipt back without a schema key, exactly as 0.4.x sealed it."""
@@ -90,15 +116,54 @@ class SignedReceipt[SubjectT: Subject](BaseModel):
         return data
 
 
+def _json_forms(payload: Subject) -> list[JsonValue]:
+    """A payload as JSON: as it is signed, and with a model's aliases, as FastAPI writes it."""
+    if isinstance(payload, BaseModel):
+        return [payload.model_dump(mode="json", by_alias=by_alias) for by_alias in (None, True)]
+    return [payload]
+
+
+def _fields(record: JsonValue) -> set[tuple[str, bytes]]:
+    """Each field of a record in canonical form. A record without fields counts as one."""
+    named = record if isinstance(record, dict) else {"payload": record}
+    return {(name, canonical_bytes(value)) for name, value in named.items()}
+
+
+def _require_same_record(arrived: JsonValue, payload: Subject) -> None:
+    """Refuse a payload that dropped, filled in or converted something while it was read.
+
+    The signature is checked against the payload, so nobody would notice such a change."""
+    changes = min((_fields(arrived) ^ _fields(form) for form in _json_forms(payload)), key=len)
+    if changes:
+        fields = ", ".join(sorted({repr(name) for name, _ in changes}))
+        raise PydanticCustomError(
+            "record_changed",
+            "Reading this record as {type} changes {fields}. Check it as "
+            "SignedReceipt[JsonValue], then build {type} from receipt.payload",
+            {"type": type(payload).__name__, "fields": fields},
+        )
+
+
 def _require_frozen(payload: BaseModel) -> None:
     """Reject models whose fields may be rebound after sealing."""
     if payload.model_config.get("frozen") is not True:
         raise SubjectNotFrozen("Pydantic subjects must set model_config frozen=True")
 
 
+def _is_deeper_than(levels: int, value: object) -> bool:
+    """Whether anything in ``value`` sits inside more than ``levels`` lists and objects."""
+    if levels < 0:
+        return True
+    if isinstance(value, dict):
+        value = list(value.values())
+    return isinstance(value, list) and any(_is_deeper_than(levels - 1, item) for item in value)
+
+
 def _validated_json(payload: object) -> JsonValue:
     """Validate and detach one value in the closed JSON data model."""
     candidate = dict(payload) if isinstance(payload, Mapping) else payload
+    if _is_deeper_than(MAX_RECORD_DEPTH, candidate):
+        raise CanonicalizationFailed(f"payload is nested more than {MAX_RECORD_DEPTH} levels deep")
     try:
         validated = _JSON_ADAPTER.validate_python(candidate, strict=True)
     except ValidationError as exc:
@@ -195,11 +260,25 @@ def _require_signer[SubjectT: Subject](
         raise SignerMismatch("receipt public key is not the expected signer")
 
 
+def _require_honest_points(signature: bytes, public_key: bytes) -> None:
+    """Refuse a key or nonce that no honest signer makes, whatever libsodium thinks of it.
+
+    The nonce is the first half of a signature. A signer can add a small point, one that
+    becomes zero when multiplied by eight, to it or to the key. Some checkers accept the
+    receipt and others refuse it. Released versions of libsodium catch most of these, and
+    its development branch fewer."""
+    nonce = signature[:crypto_core_ed25519_BYTES]
+    if not all(crypto_core_ed25519_is_valid_point(point) for point in (public_key, nonce)):
+        raise BadSignatureError("the key or the nonce is not a multiple of the base point")
+
+
 def _check_signature_bytes(message: bytes, signature: str, public_key: str) -> None:
     """Translate malformed or invalid signature bytes to one coded failure."""
     try:
-        verifier = VerifyKey(bytes.fromhex(public_key))
-        verifier.verify(message, bytes.fromhex(signature))
+        # bytes.fromhex would skip white space, which the TypeScript half refuses.
+        signed, key = unhexlify(signature), unhexlify(public_key)
+        VerifyKey(key).verify(message, signed)
+        _require_honest_points(signed, key)
     except (ValueError, BadSignatureError) as exc:
         raise SignatureBytesInvalid("signature does not match payload") from exc
 

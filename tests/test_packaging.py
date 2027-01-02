@@ -89,6 +89,16 @@ def test_should_keep_cli_dependencies_out_of_the_core_install(built: tuple[Path,
     assert {f"{item}; extra == 'cli'" for item in cli_extra()} <= set(requires)
 
 
+def test_should_not_allow_libraries_that_give_wrong_receipts(built: tuple[Path, Path]) -> None:
+    # Given the libraries that the wheel asks for. CI never runs the oldest ones it allows.
+    requires = _requires_dist(built[0])
+    # Then pydantic knows serialize_by_alias. With 2.10, "schema" is written as "receipt_schema",
+    # and Avow refuses its own receipt
+    assert "pydantic<3,>=2.11" in requires
+    # And PyNaCl has the fix for CVE-2025-69277. With 1.6.1, "odd_key_plus_order_2" is accepted
+    assert "pynacl<2,>=1.6.2" in requires
+
+
 def test_should_count_top_level_modules_and_ignore_dist_info(tmp_path: Path) -> None:
     # Given a wheel with a package, a bare module, a .pth hook, and metadata
     release = _release_module()

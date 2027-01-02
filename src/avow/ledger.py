@@ -58,9 +58,10 @@ if sys.platform == "win32":  # pragma: no cover - exercised on Windows
 else:
     import fcntl
 
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import ConfigDict, ValidationError
 
 from avow._atomic import sync_directory
+from avow._json_text import JsonTextModel
 from avow.canonical import JsonValue, content_hash
 from avow.envelope import SignedReceipt, Subject, payload_digest
 from avow.errors import (
@@ -87,7 +88,7 @@ MAX_LEDGER_LINE_BYTES = 64 * 1024
 _LOCK_POLL_SECONDS = 0.01
 
 
-class LedgerHead(BaseModel):
+class LedgerHead(JsonTextModel):
     """Where the chain ends: how many entries the ledger holds, and the last one's hash.
 
     This is the whole out-of-band pin — 32 bytes plus a count, regardless of how long
@@ -104,7 +105,7 @@ EMPTY_HEAD = LedgerHead(count=0, head_hash=GENESIS_HASH)
 """The head of a ledger nobody has written to yet — a legitimate state to pin."""
 
 
-class LedgerEntry(BaseModel):
+class LedgerEntry(JsonTextModel):
     """One ledger line: its position, its predecessor's hash, and the receipt itself.
 
     The receipt is held as JSON rather than a parsed subject so the chain can be walked

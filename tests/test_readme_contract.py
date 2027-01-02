@@ -15,8 +15,11 @@ from pathlib import Path
 
 import pytest
 
+from avow import generate_signing_key, save_public_key, sign_payload
+
 _ROOT = Path(__file__).resolve().parents[1]
 _README = _ROOT / "README.md"
+_TS_README = _ROOT / "ts" / "README.md"
 _QUICKSTART = _ROOT / "QUICKSTART.md"
 _TRY = "## Try it"
 _MORE = "## Learn more"
@@ -25,7 +28,11 @@ _MAX_PROSE_WORDS = 600
 _MAP_TEXT = "interactive architecture map"
 _MAP_PAGE = "docs/architecture/index.html"
 _MAP_SOURCE = _ROOT / "docs" / "architecture" / "runtime.architecture.json"
-_MAX_TAGLINE = 160
+# What Avow is, in the same words wherever somebody first meets it.
+_SENTENCE = (
+    "A Python and TypeScript library that signs a JSON record, such as an approval, "
+    "so anyone can check offline that it's exactly what you signed."
+)
 _MAX_BADGES = 3
 _BANNED = (
     "northstar",
@@ -65,8 +72,8 @@ def _intro() -> str:
     return _readme().split(f"\n{_TRY}\n", maxsplit=1)[0]
 
 
-def _tagline() -> str:
-    lines = _readme().splitlines()
+def _tagline(readme: str) -> str:
+    lines = readme.splitlines()
     return next(line for line in lines[1:] if line.strip() and not line.startswith("[!["))
 
 
@@ -82,17 +89,15 @@ def _fenced(text: str, language: str) -> str:
     return block.group(1)
 
 
-def test_should_open_with_name_and_tagline_equal_to_both_package_descriptions() -> None:
-    # Given the README and both package manifests
+def test_should_say_what_avow_is_in_the_same_words_everywhere() -> None:
+    # Given both package manifests
     project = tomllib.loads((_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     package = json.loads((_ROOT / "ts" / "package.json").read_text(encoding="utf-8"))
-    # When the title and tagline are read
-    tagline = _tagline()
-    # Then one plain sentence that explains a receipt is the description everywhere
+    # Then both descriptions, and the first line of both READMEs, are the same sentence
     assert _readme().splitlines()[0] == "# Avow"
-    assert len(tagline) <= _MAX_TAGLINE
-    assert all(term in tagline for term in ("JSON", "receipt", "a file anyone can check offline"))
-    assert tagline == project["project"]["description"] == package["description"]
+    assert _tagline(_readme()) == _SENTENCE
+    assert _tagline(_TS_README.read_text(encoding="utf-8")) == _SENTENCE
+    assert project["project"]["description"] == package["description"] == _SENTENCE
 
 
 def test_should_stay_short_enough_to_read_in_one_go() -> None:
@@ -191,3 +196,20 @@ def test_should_print_exactly_the_documented_python_output_with_network_disabled
         exec(compile(source, "QUICKSTART.md", "exec"), {})  # noqa: S102 - the example is the subject
     # Then the quickstart shows the real output
     assert printed.getvalue() == documented
+
+
+def test_should_read_a_receipt_file_the_way_the_quickstart_shows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Given a receipt file and its signer's public key, where the quickstart's commands put them
+    monkeypatch.chdir(tmp_path)
+    key = generate_signing_key()
+    save_public_key(key, path=Path("signing.key.pub"))
+    receipt = sign_payload({"decision": "approved"}, key)
+    Path("receipt.json").write_text(receipt.model_dump_json(), encoding="utf-8")
+    # When the example for a receipt file, the second one, runs beside them
+    section = _section("## Use it from Python", _QUICKSTART.read_text(encoding="utf-8"))
+    _, source = re.findall(r"^```python\n(.*?)^```$", section, re.MULTILINE | re.DOTALL)
+    exec(compile(source, "QUICKSTART.md", "exec"), {})  # noqa: S102 - the example is the subject
+    # Then it prints the record that was signed
+    assert capsys.readouterr().out == "{'decision': 'approved'}\n"

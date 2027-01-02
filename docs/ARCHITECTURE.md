@@ -9,11 +9,11 @@ prove, and how Avow compares with other signing tools. To try it first, see the
 You give Avow a JSON record and a private signing key. It writes the record in one
 canonical byte form (RFC 8785, so the same data always produces the same bytes), takes
 its SHA-256 fingerprint, and signs those bytes with Ed25519. The receipt holds the record,
-the fingerprint, the signer's public key, and the signature. A verifier recomputes the
-fingerprint, requires the signer to be the public key it was given separately (never the
-one inside the receipt), and checks the signature, all offline. An optional ledger chains
-receipts together. If you keep a copy of its head file somewhere else, a deleted, inserted,
-reordered, or cut-off entry is caught.
+the fingerprint, the signer's public key, and the signature. A verifier first makes sure that
+the file is exactly one receipt. Then it recomputes the fingerprint, requires the signer to be
+the public key it was given separately (never the one inside the receipt), and checks the
+signature, all offline. An optional ledger chains receipts together. If you keep a copy of its
+head file somewhere else, a deleted, inserted, reordered, or cut-off entry is caught.
 
 ```mermaid
 flowchart LR
@@ -68,6 +68,7 @@ action-policy logic belong to their applications, not to Avow.
 | Python module | What it does |
 | --- | --- |
 | `src/avow/canonical.py` | RFC 8785 canonical JSON and the accepted JSON value domain |
+| `src/avow/_json_text.py` | The one place that refuses JSON text in which a field appears twice |
 | `src/avow/keys.py` | Ed25519 key generation, loading (with the permission check), and saving |
 | `src/avow/envelope.py` | The `avow.receipt/v1` receipt model and signing |
 | `src/avow/verify.py` | Receipt verification against a pinned public key |
@@ -100,8 +101,8 @@ action-policy logic belong to their applications, not to Avow.
   [quickstart](../QUICKSTART.md#use-the-cli-directly). Success codes go to standard
   output; error codes go to standard error, with exit code `2` (or `3` for
   `avow.ledger_recovery_required`).
-- **TypeScript:** `signPayload` and `verifySignature` from `@gainratio/avow`; see the
-  [TypeScript package](../ts/README.md).
+- **TypeScript:** `signPayload`, `parseReceipt` (for a receipt that arrives as text) and
+  `verifySignature` from `@gainratio/avow`; see the [TypeScript package](../ts/README.md).
 
 The JSON values Avow accepts, and why integers stay within ±(2^53 − 1), are listed in
 [supported JSON values](../QUICKSTART.md#supported-json-values).
@@ -204,6 +205,16 @@ not encryption or redaction.
   of the same record later. Both receipts verify, and neither shows when it was signed. If
   others need to know that the signer didn't change a record, give them its receipt, or the
   ledger head that covers it, on the day it is signed.
+- **Avow can only judge text that it reads itself.** Someone can put a second, false `approved_by` in
+  front of the real one. From `0.7.0` on, Avow refuses that file. But `json.loads` and `JSON.parse`
+  drop the false copy without a word. So do a web framework that hands you parsed JSON, and a Pydantic
+  model that has a receipt as one of its fields. Use the `avow` command,
+  `SignedReceipt[...].model_validate_json(text)`, or `parseReceipt(text)`.
+- **Your own Pydantic model can change what is checked.** Pydantic drops fields that a model doesn't
+  know, fills in missing ones and converts types. From `0.7.0` on,
+  `SignedReceipt[YourModel].model_validate_json(text)` refuses a file that the model would change. If
+  something else parses the text first, check it with `JsonValue`, then build your model from
+  `receipt.payload`.
 - **Not a replay defence.** A valid receipt verifies identically every time it is
   presented; Avow keeps no nonce, audience, or expiry state. Callers that need replay
   protection put those claims inside their own signed payload and check them after
@@ -257,6 +268,10 @@ Python ledger, and the refusal of group- or other-readable key files. The broken
 alias. Its TypeScript half refuses malformed receipts with a fixed code, needs Node.js
 22.22.2, and updates `canonicalize`, Vitest, TypeScript, and jsdom. That half is in this
 repository and not on npm yet.
+
+**In this repository, for `0.7.0`:** the fixes for the [known problems](../SECURITY.md#known-problems),
+`parseReceipt` in TypeScript, and one limit for nested records. The [changelog](../CHANGELOG.md) has
+the whole list.
 
 **Not shipped:** KMS or HSM support for signing keys. Replay protection stays with the
 caller by design; see

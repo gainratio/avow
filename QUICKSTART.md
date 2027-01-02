@@ -100,6 +100,32 @@ original: {'service': 'checkout-api', 'decision': 'approved'} -> verified
 altered:  {'service': 'checkout-api', 'decision': 'rejected'} -> refused: avow.payload_hash_mismatch
 ```
 
+To check a receipt file that someone sent you, let Avow read the text. This uses the files made by
+the commands above:
+
+```python
+from pathlib import Path
+
+from avow import SignedReceipt, read_public_key, verify_receipt
+from avow.canonical import JsonValue
+
+text = Path("receipt.json").read_bytes()
+receipt = SignedReceipt[JsonValue].model_validate_json(text)
+verify_receipt(receipt, expected_public_key=read_public_key(Path("signing.key.pub")))
+print(receipt.payload)
+```
+
+If the file isn't exactly one receipt, you get Pydantic's `ValidationError`. If the receipt doesn't
+check out, you get an `AvowError`, as above. Either way, don't use the file. Ask the sender for a new
+one.
+
+Don't call `json.loads` first. If someone added a second, false `approved_by`, it drops one of the two
+without telling you, and Avow never sees it. `0.6.0` and older don't notice it at all; see
+[known problems](SECURITY.md#known-problems).
+
+To get your own Pydantic model, check with `JsonValue` as above, then build your model from
+`receipt.payload`. A model can drop, fill in or convert fields, so it shouldn't come first.
+
 ## Supported JSON values
 
 A record can be any JSON value: an object, array, string, number, boolean, or `null`. A few
@@ -110,6 +136,9 @@ same way:
 - `NaN` and infinities;
 - broken Unicode (a lone UTF-16 surrogate) in a string or key;
 - object keys that are not strings.
+
+From `0.7.0` on, a record nested more than 199 levels deep is refused too, because Python can't read
+the receipt for one.
 
 From Python you can also sign a frozen Pydantic model. A model that can still be changed is
 refused. Avow makes its own copy before signing, so later changes to your object don't matter.

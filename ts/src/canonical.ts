@@ -22,6 +22,12 @@ import { CanonicalizationFailed } from "./errors.js";
 export type JsonValue =
   string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 
+/**
+ * How many lists and objects a value in a record may sit inside. Python refuses to read
+ * JSON text with more than 200, and the receipt around a record is one of them.
+ */
+export const MAX_RECORD_DEPTH = 199;
+
 function invalidJson(cause?: unknown): CanonicalizationFailed {
   return new CanonicalizationFailed(
     "payload is not a canonicalizable JSON value",
@@ -82,6 +88,11 @@ function snapshotObject(
 }
 
 function snapshotValue(value: JsonValue, ancestors: Set<object>): JsonValue {
+  if (ancestors.size > MAX_RECORD_DEPTH) {
+    throw new CanonicalizationFailed(
+      `payload is nested more than ${MAX_RECORD_DEPTH} levels deep`,
+    );
+  }
   if (value === null || typeof value === "boolean") return value;
   if (typeof value === "string") {
     if (!hasValidUnicodeScalars(value)) throw invalidJson();

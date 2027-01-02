@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { JsonValue } from "./canonical.js";
 import {
   AvowError,
+  InputInvalid,
   PayloadHashMismatch,
   ReceiptSchemaMismatch,
   SignatureBytesInvalid,
@@ -11,6 +12,7 @@ import {
 } from "./errors.js";
 import { generateSeedHex, publicKeyHex } from "./keys.js";
 import {
+  parseReceipt,
   RECEIPT_SCHEMA,
   type SignedReceipt,
   signPayload,
@@ -30,13 +32,21 @@ interface ReceiptVectors {
   receipts: ReceiptVector[];
 }
 
-const data: ReceiptVectors = JSON.parse(
-  readFileSync(
-    new URL("../../testdata/vectors/receipts.json", import.meta.url),
-    "utf8",
-  ),
-);
+interface ReceiptTextVector {
+  name: string;
+  code: string;
+  public_key: string;
+  text: string;
+}
+
+function readVectors<T>(name: string): T {
+  const file = new URL(`../../testdata/vectors/${name}`, import.meta.url);
+  return JSON.parse(readFileSync(file, "utf8")) as T;
+}
+
+const data = readVectors<ReceiptVectors>("receipts.json");
 const receiptVectors = data.receipts;
+const receiptTexts = readVectors<ReceiptTextVector[]>("receipt_texts.json");
 
 const WRONG_KEY =
   "0000000000000000000000000000000000000000000000000000000000000000";
@@ -223,13 +233,7 @@ describe("malformed receipts fail closed with a coded error", () => {
         malformed as unknown as SignedReceipt<JsonValue>,
         data.public_key,
       ),
-    ).rejects.toMatchObject({ code: "avow.error" });
-    await expect(
-      verifySignature(
-        malformed as unknown as SignedReceipt<JsonValue>,
-        data.public_key,
-      ),
-    ).rejects.toThrow(AvowError);
+    ).rejects.toMatchObject({ code: "avow.input.invalid" });
   });
 
   it("rejects a receipt whose envelope field is not a string", async () => {
@@ -240,8 +244,159 @@ describe("malformed receipts fail closed with a coded error", () => {
     } as unknown as SignedReceipt<typeof receipt.payload>;
     await expect(
       verifySignature(malformed, receipt.public_key),
-    ).rejects.toMatchObject({ code: "avow.error" });
+    ).rejects.toMatchObject({ code: "avow.input.invalid" });
   });
+
+  it("rejects a field beside the payload, because the signature doesn't cover it", async () => {
+    const receipt = await signPayload({ state: "sealed" }, data.seed_hex);
+    const forged = { ...receipt, approved_by: "mallory" };
+    await expect(
+      verifySignature(forged, receipt.public_key),
+    ).rejects.toMatchObject({ code: "avow.input.invalid" });
+  });
+});
+
+/** The code that this package gives for a receipt text, success included. */
+async function codeFor(text: string, publicKey: string): Promise<string> {
+  try {
+    await verifySignature(parseReceipt(text), publicKey);
+    return "avow.verify.ok";
+  } catch (error) {
+    if (error instanceof AvowError) return error.code;
+    throw error;
+  }
+}
+
+describe("a receipt that arrives as text gets the answer of `avow verify`", () => {
+  it("reads every text that the Python suite reads", () => {
+    expect(receiptTexts.length).toBe(66);
+  });
+
+  it.each(receiptTexts)("$name: $code", async (vector) => {
+    const code = await codeFor(vector.text, vector.public_key);
+    expect(code).toBe(vector.code);
+  });
+
+  it("refuses another schema while reading, before any signature is checked", async () => {
+    const receipt = await signPayload({ state: "sealed" }, data.seed_hex);
+    const text = JSON.stringify({ ...receipt, schema: "avow.receipt/v2" });
+    expect(() => parseReceipt(text)).toThrow(ReceiptSchemaMismatch);
+  });
+
+  it.each(["nested_200_levels_deep", "nested_200_levels_deep_in_a_later_item"])(
+    "signs and checks no record that is %s",
+    async (tooDeep) => {
+      const vector = receiptTexts.find(({ name }) => name === tooDeep);
+      const receipt = JSON.parse(
+        vector?.text ?? "",
+      ) as SignedReceipt<JsonValue>;
+      const refusal = { code: "avow.canonicalization_failed" };
+      await expect(
+        verifySignature(receipt, receipt.public_key),
+      ).rejects.toMatchObject(refusal);
+      await expect(
+        signPayload(receipt.payload, data.seed_hex),
+      ).rejects.toMatchObject(refusal);
+    },
+  );
+
+  it("refuses nesting too deep to read with a code, not a RangeError", async () => {
+    const receipt = await signPayload("deep", data.seed_hex);
+    const deep = "[".repeat(100_000) + "]".repeat(100_000);
+    const text = JSON.stringify(receipt).replace('"deep"', deep);
+    expect(await codeFor(text, receipt.public_key)).toBe("avow.input.invalid");
+  });
+
+  it("reads a very long string, which one pattern for a whole string cannot", async () => {
+    // V8 gives up on such a pattern at about 8.4 million characters.
+    const payload = "x".repeat(9_000_000);
+    const receipt = await signPayload("short", data.seed_hex);
+    const text = JSON.stringify({ ...receipt, payload });
+    expect(parseReceipt(text).payload).toHaveLength(payload.length);
+  });
+});
+
+describe("a refusal says what is wrong", () => {
+  const vectorNamed = (name: string): ReceiptTextVector => {
+    const vector = receiptTexts.find((candidate) => candidate.name === name);
+    if (vector === undefined) throw new Error(`no receipt text ${name}`);
+    return vector;
+  };
+
+  it.each([
+    ["payload_field_twice", "approved_by"],
+    ["other_fields_between_the_copies", "release"],
+    ["escaped_name", "approved_by"],
+    ["field_deep_in_a_list", "name"],
+    ["whole_payload_twice", "payload"],
+  ])("names the field that is given twice in %s", (name, field) => {
+    expect(() => parseReceipt(vectorNamed(name).text)).toThrow(
+      `the field "${field}" appears twice`,
+    );
+  });
+
+  it.each([
+    [{ id: 7 }, '"id" is not part of a receipt'],
+    [{ public_key: 42 }, '"public_key" is missing or not a string'],
+    [{ signature: undefined }, '"signature" is missing or not a string'],
+  ])("names the field that %j gets wrong", async (change, reason) => {
+    const receipt = await signPayload({ state: "sealed" }, data.seed_hex);
+    const changed = { ...receipt, ...change } as unknown as typeof receipt;
+    await expect(verifySignature(changed, receipt.public_key)).rejects.toThrow(
+      reason,
+    );
+  });
+
+  it("names the payload when it is missing", () => {
+    expect(() => parseReceipt(vectorNamed("payload_removed").text)).toThrow(
+      'the receipt has no "payload"',
+    );
+  });
+
+  it.each(["weak_key_of_order_4", "odd_key_plus_order_8"])(
+    "blames the public key, not the record, for %s",
+    async (name) => {
+      const { text, public_key } = vectorNamed(name);
+      await expect(
+        verifySignature(parseReceipt(text), public_key),
+      ).rejects.toThrow("the public key is malformed or weak");
+    },
+  );
+
+  it("asks for text when it gets the bytes of a file", () => {
+    const bytes = Buffer.from(vectorNamed("untouched").text);
+    const read = () => parseReceipt(bytes as unknown as string);
+    expect(read).toThrow(InputInvalid);
+    expect(read).toThrow("as a string, not as bytes or an object");
+  });
+});
+
+describe("a copied receipt", () => {
+  it.each([
+    [
+      "a false field",
+      '"__proto__":{"approved_by":"mallory"},"schema":"avow.receipt/v1"',
+      '"approved_by" is not part of a receipt',
+    ],
+    [
+      "another schema",
+      '"__proto__":{"schema":"avow.receipt/v2"}',
+      "receipt schema is missing or unsupported",
+    ],
+  ])(
+    "can't hide %s in its prototype, where Object.assign puts __proto__",
+    async (_name, hidden, reason) => {
+      const receipt = await signPayload({ state: "sealed" }, data.seed_hex);
+      const text = JSON.stringify(receipt).replace(
+        '"schema":"avow.receipt/v1"',
+        hidden,
+      );
+      const copy = Object.assign({}, JSON.parse(text));
+      await expect(verifySignature(copy, receipt.public_key)).rejects.toThrow(
+        reason,
+      );
+    },
+  );
 });
 
 describe("round-trip with a freshly generated key", () => {
@@ -269,6 +424,14 @@ describe("round-trip with a freshly generated key", () => {
     await expect(
       verifySignature(receipt, receipt.public_key.toUpperCase()),
     ).resolves.toBeUndefined();
+  });
+
+  it("refuses a key with a space in it, even if the receipt has the same", async () => {
+    const receipt = await signPayload("sealed", data.seed_hex);
+    const spaced = `${receipt.public_key.slice(0, 2)} ${receipt.public_key.slice(2)}`;
+    await expect(
+      verifySignature({ ...receipt, public_key: spaced }, spaced),
+    ).rejects.toMatchObject({ code: "avow.signature_invalid" });
   });
 
   it("rejects a valid-hash receipt whose signature is corrupted", async () => {

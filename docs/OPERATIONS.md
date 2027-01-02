@@ -90,6 +90,18 @@ configuration, lock, size, read, parse, integrity, and head-read failures exit `
 Recovery-required state exits `3`; a failed head installation is deliberately
 translated to that same recovery code because the ledger entry may already be durable.
 
+A file in which a field appears twice gets the code for any damage to that kind of file:
+
+| File | Code |
+| --- | --- |
+| a receipt, or a record to sign | `avow.input.invalid` |
+| a ledger line | `avow.ledger_entry_malformed` |
+| the head file, in `avow ledger verify` | `avow.ledger_head_unreadable` |
+| the head file, in `avow ledger append` | `avow.ledger_recovery_required` |
+
+`0.6.0` and older don't notice it; see [known problems](../SECURITY.md#known-problems). Don't use a
+receipt that Avow refuses, whatever the code. Ask the sender for a new one.
+
 Applications should branch on typed `AvowError.code` values in Python/TypeScript and
 on the stable command code plus exit status at the process boundary. Do not match
 human-readable exception messages.
@@ -105,6 +117,15 @@ Python and TypeScript share one portable `JsonValue`/I-JSON-compatible domain:
 - booleans; and
 - `null`.
 
+An object gives each field once. Two names are the same field if they are equal after JSON escapes
+are decoded, so `"id"` and `"\u0069d"` are. Names that differ in case or in Unicode form are
+different fields.
+
+From `0.7.0` on, a value may sit inside at most 199 lists and objects. Pydantic, which reads
+the JSON text in Python, stops at 200, and the receipt around the record is one of them. Both
+languages refuse to sign or check a deeper record. `0.6.0` and older can sign one, but Python can't
+read its receipt.
+
 Every new receipt carries the envelope schema `avow.receipt/v1`. A receipt with no
 `schema` key is the form avow `0.4.x` and older sealed; it still verifies, under the same
 hash and signature rules. A `schema` that is present but is not exactly `avow.receipt/v1`
@@ -112,6 +133,16 @@ fails first with `avow.receipt_schema_mismatch`, before payload or signer checks
 `schema` is an unsigned label: removing it from a v1 receipt gives exactly the receipt
 `0.4.x` would have sealed for the same payload and key, so it changes nothing the
 signature covers.
+
+Ed25519 libraries don't all agree on which signatures are valid. From `0.7.0` on, Avow is stricter
+than some of them. The public key and the nonce (the first 32 bytes of the signature) must each be a
+multiple of the base point, not zero, and written in the one standard form. The signature must then
+fit the record. Anything else fails with `avow.signature_invalid`. The keys and signatures that Avow
+makes always pass.
+
+White space inside the hex text is refused too. In a signature it gives `avow.signature_invalid`, in
+the public key of a receipt `avow.signer_mismatch`, and in a key file `avow.key.invalid`. A line break
+at the end of a key file is fine.
 
 Larger exact integers must be strings. NaN, positive/negative infinity, lone surrogate
 code points, non-string keys, functions, symbols, accessors, sparse arrays, cyclic

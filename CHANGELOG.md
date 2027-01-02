@@ -4,6 +4,68 @@ All notable standalone Avow changes will be recorded here.
 
 ## [Unreleased]
 
+This will be `0.7.0`, on PyPI and on npm.
+
+### Security
+
+[SECURITY.md](SECURITY.md#known-problems) says who is affected and what to do until you upgrade.
+Receipts that `0.6.0` could read from a file still verify, unless they are one of the files below.
+
+- **A file that gives the same field twice is refused.** When a JSON file gives a field twice, most
+  programs keep the last copy and don't mention the first. Avow did the same. So someone could put a
+  false copy in front of a signed one, and `avow verify` still printed `avow.verify.ok`. Now the `avow`
+  commands and `SignedReceipt[...].model_validate_json` in Python refuse such a file, however deep the
+  field is, and also if one of the two names is written with JSON escapes. `avow verify` and
+  `avow sign` print `avow.input.invalid`, as they do for any other file that isn't valid.
+  **Upgrading is not enough if your code calls `json.loads` or `JSON.parse` first.** They drop the
+  false copy, and the check still passes. Give Avow the text instead: `model_validate_json(text)` in
+  Python, `parseReceipt(text)` in TypeScript.
+- **Your own Pydantic model can't hide a change to the file (Python).** Pydantic drops fields that a
+  model doesn't know, fills in missing ones and converts types. So `SignedReceipt[YourModel]` could
+  accept a file with a field added or removed. Now `model_validate_json` refuses it and names the
+  field. That includes a receipt that was written without some of its fields, for example with
+  `exclude_none=True`; `avow verify` has always refused those. If something else parses the JSON
+  first, check it with `JsonValue`, then build your model from `receipt.payload`.
+- **TypeScript refuses a weak public key.** With a few special keys (64 zeros is one), the check no
+  longer depends on who signed, so anyone can make a receipt that fits. `verifySignature` accepted
+  those receipts. Now it refuses them with `avow.signature_invalid`, as Python always has. This
+  affects you only if your TypeScript code trusts such a key, and Avow never makes one.
+- **TypeScript refuses a field beside the signed record.** The signature covers only `payload`.
+  Anyone could add a field next to it, such as an approver, and `verifySignature` still accepted the
+  receipt. Now it refuses the receipt, as Python always has, with an `InputInvalid` that names the
+  field. If you keep your own data in the same object as a receipt, such as a database id, pass only
+  the receipt to `verifySignature`.
+- **Both languages refuse a key or signature that its signer changed on purpose.** A dishonest
+  signer could make a receipt that TypeScript accepts and Python refuses. Now both refuse it with
+  `avow.signature_invalid`. This looks at the key and the signature more closely, so checking a small
+  receipt takes about two and a half times as long as before (1 to 3 ms on a busy laptop). In Python
+  it needs PyNaCl `1.6.2` or newer, which Avow now asks for; older ones miss some of these keys
+  (CVE-2025-69277).
+- **Python refuses white space inside a signature or a public key.** It used to skip spaces and line
+  breaks there, and TypeScript didn't. A line break at the end of a key file is still fine.
+
+### Added
+
+- **TypeScript: `parseReceipt(text)`.** Use it instead of `JSON.parse` for a receipt that arrives as
+  text. It refuses text that isn't JSON, a field that appears twice, and a missing, unknown or
+  mistyped field. Each raises the new `InputInvalid`, with the code `avow.input.invalid` and the name
+  of the field in the message.
+
+### Fixed
+
+- **Avow asks for pydantic `2.11` or newer.** It allowed `2.10`, and with that `avow sign` wrote a
+  receipt that `avow verify` refuses with `avow.input.invalid`. If you have such a receipt, rename its
+  field `receipt_schema` to `schema`. The signature doesn't cover that name, so it then verifies.
+
+### Changed
+
+- **One limit for nested records in both languages.** A value may sit inside at most 199 lists and
+  objects. Python used to sign a deeper record and then couldn't read its own receipt. TypeScript had
+  no limit, so it signed and checked receipts that Python refuses. Now neither signs nor checks a
+  deeper record. This affects no receipt that Python could check.
+- **TypeScript: `verifySignature` raises `InputInvalid` for a malformed receipt.** In the `0.6.0`
+  source it was the base `AvowError`, with the code `avow.error`. That version was never on npm.
+
 ## [0.6.0]
 
 This is a minor release under pre-1.0 SemVer: removing a public export and raising the

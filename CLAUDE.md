@@ -1,12 +1,12 @@
 # CLAUDE.md — Avow (`gainratio/avow`)
 
-- **Status**: Public library + CLI (`avow` `0.6.0` on PyPI, `@gainratio/avow` `0.6.0` and `@gainratio/receipt-ui` `0.3.1` on npm).
+- **Status**: Public library + CLI (`avow` `0.6.0` on PyPI; `@gainratio/avow` `0.5.3` and `@gainratio/receipt-ui` `0.3.0` on npm, with `0.6.0` and `0.3.1` in this repository).
 - **Stack**: Python `>=3.12` (`pydantic`, `pynacl`, `rfc8785`, optional `typer` via `avow[cli]`), TypeScript ESM on Node `>=22.22.2` (`@noble/ed25519`, `canonicalize`), React `18 | 19` (`@gainratio/receipt-ui`).
 - **Docs site**: `https://avow.gainratio.com/` (`gainratio/avow-docs`).
 
 ## Repository Layout
 
-- `src/avow/` — Python signing, `RFC 8785` canonicalization (`canonical.py`), Ed25519 envelope (`envelope.py`, `verify.py`), key permissions (`keys.py`), atomic writes (`_atomic.py`), hash-chained JSONL ledger (`ledger.py`), and optional CLI (`cli.py`, `_console.py`).
+- `src/avow/` — Python signing, `RFC 8785` canonicalization (`canonical.py`), refusal of repeated JSON fields (`_json_text.py`), Ed25519 envelope (`envelope.py`, `verify.py`), key permissions (`keys.py`), atomic writes (`_atomic.py`), hash-chained JSONL ledger (`ledger.py`), and optional CLI (`cli.py`, `_console.py`).
 - `ts/` — `@gainratio/avow` TypeScript package (`ts/src/`) and `@gainratio/receipt-ui` workspace package (`ts/packages/receipt-ui/`).
 - `testdata/` — Shared cross-language canonical JSON, Ed25519 signature, tamper, and legacy `0.4.x` receipt vectors.
 - `tests/` — Python unit, CLI, vector, packaging, README, docs, and workflow contract tests.

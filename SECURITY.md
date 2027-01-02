@@ -10,6 +10,35 @@ on PyPI, and `0.5.3` of `@gainratio/avow` on npm, where `0.6.0` has not been pub
 (checked 1 January 2027). Python releases `0.1.0` through `0.4.1` are not supported: they
 also installed stray `assay/` and `writ/` folders, and they are yanked on PyPI.
 
+## Known problems
+
+`0.7.0` fixes these. They are in `0.6.0` and older, and in `0.5.3` and older on npm.
+
+- **A field that appears twice.** Somebody can put a false copy of a field, such as the approver, in
+  front of the real one. Avow checks the real one, so the check passes, but a person who opens the
+  file sees the false one first. Ledgers, and records that you sign, have the same problem. Until you
+  upgrade, read the record that Avow checked, `receipt.payload`, and not the text of the file. To see
+  it, run `python3 -m json.tool receipt.json`.
+- **A field next to the record (npm only).** The signature covers only `payload`. Somebody can add a
+  field beside it, and the check still passes. Until you upgrade, use only `receipt.payload`.
+- **A weak public key (npm only).** With a few special keys, such as 64 zeros, a receipt passes
+  although nobody signed it. Avow never makes such a key, so this matters only if you accept keys from
+  people you don't know. Until you upgrade, check their receipts with `avow verify`, which refuses
+  these keys.
+- **Your own Pydantic model (Python only).** If you read a receipt as `SignedReceipt[YourModel]`,
+  somebody can add a field that your model doesn't know, or remove one that has a default, and the
+  check still passes. Until you upgrade, check with `JsonValue`, then build your model from
+  `receipt.payload`.
+- **A key or signature that its signer changed.** A dishonest signer can make a receipt that one
+  language accepts and the other refuses. `0.7.0` refuses it in both.
+
+**Upgrading is not enough if something else reads the file before Avow does,** such as `json.loads`,
+`JSON.parse` or a web framework. The false copy is then already gone, and Avow can't see what your own
+model changes either. Give Avow the text: `avow verify`,
+`SignedReceipt[JsonValue].model_validate_json(text)` in Python, or `parseReceipt(text)` in TypeScript.
+
+If Avow refuses a file, don't use it. Ask the sender for a new one.
+
 ## Report a vulnerability
 
 Use GitHub's private vulnerability reporting for this repository when it is available.
