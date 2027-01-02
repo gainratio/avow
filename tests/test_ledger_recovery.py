@@ -5,17 +5,22 @@ runs the commands of the steps, exactly as the document prints them."""
 
 from __future__ import annotations
 
+import errno
 import os
 import re
 import subprocess
 import sys
+from itertools import chain, repeat
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
+from full_disk import room_in_a_file
 from typer.testing import CliRunner
 
 from avow import append_and_save_head, generate_signing_key, save_public_key, sign_payload
 from avow.cli import app
+from avow.errors import LedgerHeadUnreadable
 from avow.ledger import read_head
 
 _DOCUMENT = Path("docs/OPERATIONS.md").read_text(encoding="utf-8")
@@ -57,13 +62,15 @@ def _says(command: tuple[str, ...]) -> str:
 
 
 def _follow_the_steps(newest_copy_of_the_head: bytes | None) -> str:
-    """Do what the steps say. Return what their last command prints, or nothing to start again."""
-    if not _HEAD.exists() or not _HEAD.read_bytes():
+    """Do what the steps say. Return what their commands print, or nothing to start again."""
+    try:
+        return _run_the_printed_commands(read_head(_HEAD).count)
+    except LedgerHeadUnreadable:
         if len(_LEDGER.read_bytes().splitlines()) < 2:
             _leave(b"", None)
             return ""
-        assert "With more lines, don't start again" in _STEPS
-        _leave(_LEDGER.read_bytes(), newest_copy_of_the_head)
+    assert "With more lines, don't start again" in _STEPS
+    _leave(_LEDGER.read_bytes(), newest_copy_of_the_head)
     return _run_the_printed_commands(read_head(_HEAD).count)
 
 
@@ -95,7 +102,7 @@ def test_should_mend_a_ledger_and_keep_every_finished_entry(
 ) -> None:
     # Given a ledger and a head file that don't fit together
     ledger = after[entries][0]
-    _leave(ledger[: len(ledger) - cut_off], b"" if counted is None else after[counted][1])
+    _leave(ledger[: len(ledger) - cut_off], b"\xff\xfe" if counted is None else after[counted][1])
     # When somebody finds the two answers in the table, and follows the steps
     assert f"| {_says(_APPEND)} | {_says(_VERIFY)} |" in _STEPS
     assert _follow_the_steps(newest_copy_of_the_head=after[3][1]) in ("", "avow.ledger.verify.ok")
@@ -112,6 +119,63 @@ def test_should_not_call_a_ledger_mended_when_only_a_backup_helps(
     # Given a ledger that no longer holds what its head counts
     ledger, head = after[3]
     changed = ledger.replace(b"dana", b"noor", 1)
-    _leave(after[2][0] if damage == "the last line is lost" else changed, head)
-    # When somebody follows the steps, then the last command doesn't say that all is well
-    assert _follow_the_steps(newest_copy_of_the_head=head) == "avow.ledger_integrity"
+    damaged = after[2][0] if damage == "the last line is lost" else changed
+    _leave(damaged, head)
+    # When somebody follows the steps
+    answer = _follow_the_steps(newest_copy_of_the_head=head)
+    # Then the commands don't say that all is well, and they have changed nothing
+    assert answer == "avow.ledger_integrity"
+    assert _LEDGER.read_bytes() == damaged
+
+
+def test_should_lose_no_entry_when_somebody_takes_the_wrong_count_first(
+    after: list[Files],
+) -> None:
+    # Given a ledger whose head doesn't count the last entry
+    _leave(after[3][0], after[2][1])
+    # When somebody runs the commands with the wrong count, and then with the right one
+    assert _run_the_printed_commands(1) == "avow.ledger_integrity"
+    assert _run_the_printed_commands(2) == "avow.ledger.verify.ok"
+    # Then the finished entries are still there, and the copy still has the whole ledger
+    assert _LEDGER.read_bytes() == after[2][0]
+    assert Path("damaged.jsonl").read_bytes() == after[3][0]
+
+
+@pytest.mark.parametrize("missing", [1, 800], ids=["for the whole ledger", "for the new file"])
+def test_should_leave_the_ledger_alone_when_there_is_no_room(
+    after: list[Files], missing: int
+) -> None:
+    # Given a ledger whose head doesn't count the last entry, and a disk that is nearly full
+    ledger = after[3][0]
+    _leave(ledger, after[2][1])
+    # When somebody runs the commands
+    with room_in_a_file(len(ledger) - missing):
+        answer = _run_the_printed_commands(2)
+    # Then something else than "all is well" is printed, and the ledger is as it was
+    assert answer != "avow.ledger.verify.ok"
+    assert _LEDGER.read_bytes() == ledger
+
+
+@pytest.mark.parametrize(
+    ("good_flushes", "entries"),
+    [
+        pytest.param(3, 3, id="the new head is in place"),
+        pytest.param(1, 2, id="the entry was taken out again"),
+    ],
+)
+def test_should_send_somebody_to_the_last_line_when_only_a_flush_failed(
+    after: list[Files], monkeypatch: pytest.MonkeyPatch, good_flushes: int, entries: int
+) -> None:
+    # Given an append that failed because the disk stopped flushing
+    _leave(*after[2])
+    broken = repeat(OSError(errno.EIO, "Input/output error"))
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "fsync", Mock(side_effect=chain(repeat(None, good_flushes), broken)))
+        said = _says(_APPEND)
+    # When somebody looks up the two answers
+    answers = f"| {said} | {_says(_VERIFY)} |"
+    (row,) = [line for line in _STEPS.splitlines() if line.startswith(answers)]
+    # Then the table sends them to the last line, because the receipt may be there, or not
+    assert "Nothing is damaged" in row
+    assert "Look at the last line" in row
+    assert _LEDGER.read_bytes() == after[entries][0]

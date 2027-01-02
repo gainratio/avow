@@ -82,8 +82,9 @@ at the head.
 
 ## Ledger recovery
 
-A crash in the middle of an append can leave a ledger that no longer fits its head file. In `0.6.0`
-and older, a full disk can too. The two commands tell you what happened:
+If an append is stopped halfway, by a crash or by `kill` for example, the ledger may no longer fit its
+head file. In `0.6.0` and older, a full disk can do that too. Run `avow ledger verify` while nothing
+appends, or it may fail on a good ledger. The two commands tell you what happened:
 
 | `avow ledger append` | `avow ledger verify` | What happened |
 | --- | --- | --- |
@@ -91,36 +92,45 @@ and older, a full disk can too. The two commands tell you what happened:
 | prints `avow.ledger_entry_malformed`, exit `2` | prints `avow.ledger_entry_malformed`, exit `2` | Only a part of the last entry is there. |
 | prints `avow.ledger_recovery_required`, exit `3` | prints `avow.ledger_head_unreadable`, exit `2` | The head file is missing or damaged. |
 | prints `avow.ledger_entry_malformed`, exit `2` | prints `avow.ledger_head_unreadable`, exit `2` | Both: only a part of the last entry is there, and no good head file. |
-| works | fails | This was no crash. An older line was changed, or [a bad receipt was written down](#append-transaction). |
+| prints `avow.ledger_recovery_required`, exit `3` | prints `avow.ledger.verify.ok`, exit `0` | Nothing is damaged. Only a flush to the disk failed. Look at the last line of the ledger before you append the receipt again, because it may be there already. |
+| works | fails | This was no crash. Make sure that you have the right public key. If you do, an older line was changed, or [a bad receipt was written down](#append-transaction). |
 
-Avow doesn't repair this for you, because it can't know whether you wanted that last entry. If you
-still have its receipt, the simplest way is to take the entry out and append the receipt again:
+If an append was stopped and `avow ledger verify` prints `avow.ledger.verify.ok`, nothing is damaged
+either. Look at the last line then too.
+
+Avow doesn't repair the first four for you, because it can't know whether you wanted that last entry.
+If you still have its receipt, the simplest way is to take the entry out and append the receipt again:
 
 1. Stop everything that appends to this ledger. If the disk is full, make room.
 2. Look up `count` in the head file. That many entries were finished. If you also keep the head
-   somewhere else, make sure that one doesn't count more. If the head file is missing or damaged, look
-   at the ledger:
+   somewhere else, and that one counts more, put it in place of the head file. If the head file is
+   missing or damaged, look at the ledger:
    - With only one line, or a part of one, start again: delete the head file if there is one, empty the
      ledger, and append the receipt.
    - With more lines, don't start again. You lost the head file, not the ledger. Put your newest copy of
-     the head in its place and go on with step 3. That cuts off what was appended after this copy, so
-     append those receipts again too.
-3. Keep only that many lines, and check what is left. Here the count is 12:
+     the head in its place and go on with step 3. That cuts off everything that was appended after this
+     copy.
+3. Keep only that many lines. Here the count is 12. The commands check them in a new file first, and
+   change your ledger only if they are fine. `damaged.jsonl` is then a copy of the old one:
 
 ```bash
-cp ledger.jsonl damaged.jsonl
-head -n 12 damaged.jsonl > ledger.jsonl
-avow ledger verify --ledger ledger.jsonl --head ledger.head --public-key signing.key.pub
+head -n 12 ledger.jsonl > mended.jsonl &&
+  avow ledger verify --ledger mended.jsonl --head ledger.head --public-key signing.key.pub &&
+  cp ledger.jsonl damaged.jsonl &&
+  cp mended.jsonl ledger.jsonl &&
+  rm mended.jsonl
 ```
 
-4. If this prints `avow.ledger.verify.ok`, append the receipt again. If it prints anything else, one
-   of these lines was changed or is missing, and only a backup helps.
+4. If this prints `avow.ledger.verify.ok` and nothing else, append again whatever was cut off. If it
+   prints another code and the count was right, one of these lines was changed or is missing, and only
+   a backup helps.
 
-If you don't have the receipt any more, you can keep a last entry that is whole. Check it yourself
-first:
+If you don't have the receipt any more, or no copy of a lost head file, you can keep a last entry that
+is whole. Check it yourself first:
 
 1. Stop everything that appends to this ledger, and keep copies of both files and of your logs.
-2. Make sure that the lines before the last one are fine, with steps 2 and 3 above on a copy.
+2. If you still have a head file, make sure that the lines before the last one fit it, with steps 2
+   and 3 above on a copy.
 3. Find out whether the last entry is really the one you meant to add, and whether your key signed it.
 4. Only then save the new head with `save_head` in Python. `avow ledger verify` must now print
    `avow.ledger.verify.ok`. Then replace the copy of the head that you keep somewhere else.
@@ -129,8 +139,8 @@ On purpose, no command does this for you. `current_head()` says what the file cl
 proof. So never pass it to `save_head()` before you have checked the entry. If you can't find out what
 happened, leave the ledger as it is and go back to a backup.
 
-A crash can also leave a temporary file next to the head file, such as `.ledger.head.933ag5ba`. Once
-nothing appends any more, you can delete it.
+An append that was stopped can also leave a temporary file next to the head file, such as
+`.ledger.head.933ag5ba`. Once nothing appends any more, you can delete it.
 
 ## Stable command boundary
 

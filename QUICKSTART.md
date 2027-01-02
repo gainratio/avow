@@ -149,9 +149,9 @@ When something fails, the command prints one fixed code. It never prints your re
 or a file path. Most failures exit with `2`.
 
 The ledger and its head file (the record of the last entry) can stop agreeing, for example after a
-crash halfway through an append. Then `avow ledger verify` prints `avow.ledger_integrity` and exits
-with `2`, and `avow ledger append` prints `avow.ledger_recovery_required` and exits with `3`. Don't
-just try again. Follow [ledger recovery](docs/OPERATIONS.md#ledger-recovery).
+crash or a `kill` halfway through an append. Then `avow ledger verify` prints `avow.ledger_integrity`
+and exits with `2`, and `avow ledger append` prints `avow.ledger_recovery_required` and exits with
+`3`. Don't just try again. Follow [ledger recovery](docs/OPERATIONS.md#ledger-recovery).
 
 ## What this proves
 
