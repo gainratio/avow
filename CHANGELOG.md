@@ -19,7 +19,12 @@ All notable standalone Avow changes will be recorded here.
   longer depends on who signed, so anyone can make a receipt that fits. `verifySignature` accepted
   those receipts. Now it refuses them with `avow.signature_invalid`, as Python always has. This
   affects you only if your TypeScript code trusts such a key, and Avow never makes one.
-  [More](SECURITY.md#a-weak-public-key-in-typescript).
+- **TypeScript refuses a field beside the signed record.** The signature covers only `payload`.
+  Anyone could add a field next to it, such as an approver, and `verifySignature` still accepted the
+  receipt. Now it raises `InputInvalid`, as Python always has. If you keep your own data in the same
+  object as a receipt, such as a database id, pass only the receipt to `verifySignature`.
+  [SECURITY.md](SECURITY.md#receipts-that-typescript-accepts-and-python-refuses) says who is affected
+  by these two.
 - **Both languages refuse a key or signature that its signer changed on purpose.** A dishonest
   signer could make a receipt that TypeScript accepts and Python refuses. Now both refuse it with
   `avow.signature_invalid`. Checking a receipt takes about twice as long as before, because this
@@ -31,6 +36,11 @@ All notable standalone Avow changes will be recorded here.
   text. It refuses text that isn't JSON, a field that appears twice, and a missing, unknown or
   mistyped field. Each raises the new `InputInvalid`, with the code that `avow verify` prints,
   `avow.input.invalid`.
+
+### Changed
+
+- **TypeScript: `verifySignature` raises `InputInvalid` for a malformed receipt.** In the `0.6.0`
+  source it was the base `AvowError`, with the code `avow.error`. That version was never on npm.
 
 ## [0.6.0]
 

@@ -21,7 +21,6 @@ import {
   snapshotJsonValue,
 } from "./canonical.js";
 import {
-  AvowError,
   InputInvalid,
   PayloadHashMismatch,
   ReceiptSchemaMismatch,
@@ -116,24 +115,6 @@ async function checkSignatureBytes(
 }
 
 /**
- * Require the envelope shape before any field is read. A caller can hand the
- * verifier a JSON value parsed from an untrusted source, so a null, a non-object,
- * or an object whose envelope fields are not strings must fail with a coded
- * `AvowError` — never with an accidental `TypeError` from property access.
- */
-function requireReceiptShape(receipt: unknown): void {
-  if (typeof receipt !== "object" || receipt === null) {
-    throw new AvowError("receipt must be a signed receipt object");
-  }
-  const candidate = receipt as Record<string, unknown>;
-  for (const field of TEXT_FIELDS) {
-    if (typeof candidate[field] !== "string") {
-      throw new AvowError(`receipt.${field} must be a string`);
-    }
-  }
-}
-
-/**
  * Accept the v1 label or no `schema` key at all (the avow <= 0.4.x form).
  * A key that is present with any other value, `undefined` included, is refused.
  */
@@ -155,6 +136,23 @@ function isWholeReceipt(value: object): value is SignedReceipt<JsonValue> {
 }
 
 /**
+ * Require exactly one receipt before any field is used: no null, no missing or mistyped
+ * field, and no other field. The signature covers the payload alone, so a field beside it
+ * could come from anyone, and a reader would take it for something that was signed.
+ */
+function requireWholeReceipt(
+  value: unknown,
+): asserts value is SignedReceipt<JsonValue> {
+  if (typeof value !== "object" || value === null) {
+    throw new InputInvalid("not a signed receipt");
+  }
+  requireAcceptedSchema(value);
+  if (!isWholeReceipt(value)) {
+    throw new InputInvalid("receipt has a missing, unknown or mistyped field");
+  }
+}
+
+/**
  * Read a receipt that arrives as text, such as a file or a response body.
  *
  * Use it instead of `JSON.parse`, which keeps the last copy of a field given
@@ -169,13 +167,7 @@ function isWholeReceipt(value: object): value is SignedReceipt<JsonValue> {
  */
 export function parseReceipt(text: string): SignedReceipt<JsonValue> {
   const receipt = parseJsonText(text);
-  if (typeof receipt !== "object" || receipt === null) {
-    throw new InputInvalid("text is not a signed receipt");
-  }
-  requireAcceptedSchema(receipt);
-  if (!isWholeReceipt(receipt)) {
-    throw new InputInvalid("receipt has a missing, unknown or mistyped field");
-  }
+  requireWholeReceipt(receipt);
   return receipt;
 }
 
@@ -197,8 +189,8 @@ function signedMessage(snapshot: JsonValue): Uint8Array {
  * `PayloadHashMismatch` (content hash disagrees), `SignerMismatch` (embedded key
  * is not the pinned signer), or `SignatureBytesInvalid` (the signature does not
  * verify). The latter two both extend the published `SignatureInvalid` base.
- * A null or structurally malformed receipt (not an object, or an envelope field
- * that is not a string) raises the base `AvowError` with code `avow.error`.
+ * Anything that is not exactly one receipt raises `InputInvalid`: a null, a missing or
+ * mistyped field, or a field that a receipt doesn't have and the signature doesn't cover.
  *
  * Read a receipt that arrives as text with `parseReceipt`. After `JSON.parse`, the
  * first copy of a field given twice is already gone, so nothing here can notice it.
@@ -212,7 +204,7 @@ function signedMessage(snapshot: JsonValue): Uint8Array {
  * the browser build — so if you need "have I seen this before?", keep that state
  * yourself (a server-side nonce, or the Python `avow.ledger` chain).
  *
- * The order mirrors Python exactly: require an accepted receipt schema first,
+ * The order mirrors Python exactly: require one receipt with an accepted schema first,
  * recompute the payload hash, then reject any receipt whose embedded `public_key`
  * is not the caller-pinned key — independent of the signature, because that field
  * lives outside the signed payload and a re-signed forgery can swap it in — then
@@ -222,8 +214,7 @@ export async function verifySignature<S extends JsonValue>(
   receipt: SignedReceipt<S>,
   expectedPublicKey: string,
 ): Promise<void> {
-  requireReceiptShape(receipt);
-  requireAcceptedSchema(receipt);
+  requireWholeReceipt(receipt);
   const snapshot = snapshotJsonValue(receipt.payload);
   if ((await contentHash(snapshot)) !== receipt.payload_hash) {
     throw new PayloadHashMismatch(

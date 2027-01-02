@@ -272,8 +272,9 @@ repository and not on npm yet.
 
 **In this repository, not released yet:** refusing a file in which a field appears twice,
 `parseReceipt` in TypeScript, and the same answer in both languages for
-[weak and changed public keys](../SECURITY.md#a-weak-public-key-in-typescript). `0.6.0` and older
-use the last copy of [a field that appears twice](../SECURITY.md#a-field-that-appears-twice).
+[receipts that only TypeScript accepted](../SECURITY.md#receipts-that-typescript-accepts-and-python-refuses).
+`0.6.0` and older use the last copy of
+[a field that appears twice](../SECURITY.md#a-field-that-appears-twice).
 
 **Not shipped:** KMS or HSM support for signing keys. Replay protection stays with the
 caller by design; see

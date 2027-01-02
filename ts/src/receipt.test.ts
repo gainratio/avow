@@ -232,13 +232,7 @@ describe("malformed receipts fail closed with a coded error", () => {
         malformed as unknown as SignedReceipt<JsonValue>,
         data.public_key,
       ),
-    ).rejects.toMatchObject({ code: "avow.error" });
-    await expect(
-      verifySignature(
-        malformed as unknown as SignedReceipt<JsonValue>,
-        data.public_key,
-      ),
-    ).rejects.toThrow(AvowError);
+    ).rejects.toMatchObject({ code: "avow.input.invalid" });
   });
 
   it("rejects a receipt whose envelope field is not a string", async () => {
@@ -249,7 +243,15 @@ describe("malformed receipts fail closed with a coded error", () => {
     } as unknown as SignedReceipt<typeof receipt.payload>;
     await expect(
       verifySignature(malformed, receipt.public_key),
-    ).rejects.toMatchObject({ code: "avow.error" });
+    ).rejects.toMatchObject({ code: "avow.input.invalid" });
+  });
+
+  it("rejects a field beside the payload, because the signature doesn't cover it", async () => {
+    const receipt = await signPayload({ state: "sealed" }, data.seed_hex);
+    const forged = { ...receipt, approved_by: "mallory" };
+    await expect(
+      verifySignature(forged, receipt.public_key),
+    ).rejects.toMatchObject({ code: "avow.input.invalid" });
   });
 });
 

@@ -4,8 +4,8 @@ Avow signs a JSON record and gives you a receipt. Anyone with your public key ca
 receipt on their own machine, offline, and see that the record is exactly what you signed.
 
 This folder is version `0.6.0`, which needs Node.js 22.22.2 or newer. npm still has `0.5.3`, which
-needs Node.js 22.13. The malformed-receipt check below starts with `0.6.0`, and `parseReceipt` with
-the version after it.
+needs Node.js 22.13. `parseReceipt` and the strict check of a receipt's fields, both described below,
+start with the version after `0.6.0`.
 
 If you used the older `@edgeproc/avow` package, change your import to `@gainratio/avow`; the old
 name gets no new versions. Receipts made by `0.4.x` and older still check out.
@@ -52,8 +52,8 @@ missing, unknown or mistyped field. Each raises `InputInvalid` with the code `av
 the same one `avow verify` prints.
 
 On `0.5.3`, which doesn't have `parseReceipt`, use `JSON.parse` and show people `receipt.payload`, the
-copy that was checked, never the text you received. `0.5.3` also accepts a few weak public keys, with
-which anyone can make a receipt that fits. `SECURITY.md` in the repository says who is affected.
+copy that was checked, never the text you received. `0.5.3` also accepts a receipt with an extra field
+next to the payload, and a few weak public keys. `SECURITY.md` in the repository says who is affected.
 
 ### What a check proves
 
@@ -62,10 +62,11 @@ key. It does not prove correctness, freshness, wall-clock time, or the honesty o
 signer. Whoever holds the signing seed can sign a different version of the same record
 later, and that receipt verifies too.
 
-From `0.6.0`, verification also fails closed and coded on a malformed envelope. A receipt that is not
-an object, or whose `payload_hash`, `public_key`, or `signature` is not a string, raises
-the base `AvowError` with code `avow.error` instead of leaking a `TypeError`. The
-`@gainratio/receipt-ui` components render that path as _Not verified_.
+`verifySignature` takes exactly one receipt. Anything else raises `InputInvalid`: `null`, a missing or
+mistyped field, or a field that a receipt doesn't have. The signature covers only `payload`, so
+anyone could have added a field next to it. If you keep your own data with a receipt, such as a
+database id, pass only the receipt. The `@gainratio/receipt-ui` components show a receipt that was
+refused as _Not verified_.
 
 Not a replay defence: a valid receipt verifies identically every time it is presented.
 Callers needing replay protection sign their own nonce, audience, and expiry claims

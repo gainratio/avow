@@ -47,25 +47,26 @@ print `avow.input.invalid`. In your own code, let Avow read the text. Use
 `json.loads`, `JSON.parse` or a web framework reads it first, the false copy is already gone and Avow
 can't warn you.
 
-## A weak public key, in TypeScript
+## Receipts that TypeScript accepts and Python refuses
 
-**In `@gainratio/avow` `0.5.3` and older, `verifySignature` can say "ok" to a receipt that nobody
-signed, if the public key you trust is a weak one.** There are only a few; 64 zeros is one of them.
-With such a key the check no longer depends on who signed, so anyone can make a receipt that fits.
-The next version refuses these keys.
+**In `@gainratio/avow` `0.5.3` and older, `verifySignature` can say "ok" to two kinds of receipt that
+`avow verify` and the Python library refuse.** The next version refuses them too.
 
-**You are affected if** your TypeScript code trusts public keys that other people give you. Someone
-could give you a weak one, and then anyone can make receipts in that name.
+**A field beside the signed record.** The signature covers only `payload`. Anyone can add a field next
+to it, such as `"approved_by": "mallory"`, and the check still passes. You are affected if a person or
+a program reads such a field. You are not if you only use `receipt.payload`, which is what was
+signed.
 
-**You are not affected if** the keys you trust were made with Avow or another common tool, because
-those never make a weak key. Nor if you check receipts with Python, which has always refused them.
+**A weak public key.** There are a few public keys, 64 zeros is one, with which the check no longer
+depends on who signed. Anyone can then make a receipt that fits. You are affected if your code trusts
+public keys that other people give you, because someone could give you a weak one. You are not if the
+keys were made with Avow or another common tool, because those never make a weak key.
 
-**Until the next version is out,** use the `avow verify` command for a receipt whose key you aren't
-sure about.
+**Until the next version is out,** use only `receipt.payload`, and check a receipt with `avow verify`
+if you aren't sure about its key.
 
-**From the next version on,** TypeScript refuses a weak key with `avow.signature_invalid`. Both
-languages then also refuse a key or signature that its signer changed on purpose, so that some
-programs accept it and others don't.
+From the next version on, both languages also refuse a key or signature that its signer changed on
+purpose, so that some programs accept it and others don't.
 
 ## Report a vulnerability
 
