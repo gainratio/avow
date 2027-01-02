@@ -91,16 +91,17 @@ Use something else if you need:
   the receipt on the day you sign it.
 - It shows which key signed the record, not whether the record is true. In the example above, it
   doesn't prove that Dana really approved the release.
-- Someone can show you an old receipt again, and it will still pass.
+- Someone can show you an old receipt again, and it still passes.
   [Here is how to handle that](docs/OPERATIONS.md#replay-protection-is-caller-owned).
 - A receipt is not encrypted. Anyone who has the file can read the record.
 - Your private key is a plain file, protected only by file permissions. Anyone who copies it
   can sign as you. You can't keep it in a cloud key service (KMS) or a hardware key (HSM) yet.
+- We don't test on Windows.
 
 ## Learn more
 
 - [How it works](docs/ARCHITECTURE.md): the receipt format, the security model, and a longer
-  comparison with other tools. There is also an
+  comparison with other tools, and an
   [interactive architecture map](docs/architecture/index.html).
 - [Quickstart](QUICKSTART.md): every command, and which JSON values are accepted.
 - [Operations](docs/OPERATIONS.md): sharing and replacing keys, and keeping many receipts in a

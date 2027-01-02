@@ -19,6 +19,9 @@ field) — reads as not-verified and never throws out of the component. Status i
 conveyed by icon **and** text (never color alone) inside an ARIA `role="status"`
 live region.
 
+npm has `0.3.0` (checked 1 January 2027). That version still crashes on a receipt that is null or has
+no `public_key`. `0.3.1`, which this folder holds, isn't published yet.
+
 ## Install
 
 ```sh

@@ -114,9 +114,9 @@ runtime and test toolchain majors are breaking for consumers, so the version mov
   receipt envelope before reading its fields, raising a coded `AvowError` instead of a
   raw `TypeError` for a null or structurally malformed receipt. `@gainratio/receipt-ui`
   catches the same path and renders _Not verified_.
-- **`import avow` no longer fails on Windows.** `avow.ledger` imported `fcntl` at module
-  scope, so the whole package (including `sign_payload` and `verify_receipt`) raised
-  `ModuleNotFoundError` on a platform the docs already described as supported. The
+- **`import avow` should no longer fail on Windows,** though we haven't tried it there.
+  `avow.ledger` imported `fcntl` at module scope, so the whole package (including
+  `sign_payload` and `verify_receipt`) raised `ModuleNotFoundError` on that platform. The
   exclusive file lock now uses `msvcrt.locking` on Windows and keeps `flock` on POSIX,
   locking byte 0 of the ledger file on both paths so the protocol and error semantics are
   unchanged. Windows still skips the POSIX `0600` key-file check, as documented in

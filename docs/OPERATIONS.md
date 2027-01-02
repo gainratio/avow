@@ -23,6 +23,11 @@ automatic upload, telemetry, timestamp server, certificate authority, key server
 background process. Applications remain responsible for access controls, backups,
 retention, deletion, and any deliberate export.
 
+We don't test on Windows. Going by the code, `avow verify` should work there. The commands that write
+a file (`avow keygen`, `avow sign` and `avow ledger append`) should fail, because they flush the folder
+to the disk, and Windows doesn't allow that. Avow also can't tell there whether other users can read
+your private key.
+
 ## Trust anchors
 
 Receipt verification needs a public key obtained independently of the receipt. Never
