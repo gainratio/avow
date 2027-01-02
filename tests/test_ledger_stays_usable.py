@@ -5,6 +5,8 @@ Nothing takes an entry out of a ledger. So one bad receipt, or half a line, used
 
 from __future__ import annotations
 
+import errno
+import fcntl
 import os
 import resource
 from collections.abc import Callable, Iterator
@@ -195,6 +197,22 @@ def test_should_not_add_an_entry_whose_head_cannot_be_written(recorded: Path) ->
     assert Path("new.jsonl").read_bytes() == b""
     Path("missing").mkdir()
     assert _append("new.jsonl", "missing/new.head") == (0, "avow.ledger.append.ok")
+
+
+def test_should_change_nothing_on_a_disk_that_cannot_lock_files(
+    recorded: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Given a disk, such as some network disks, that refuses the lock
+    before = _contents(recorded)
+    refuse = Mock(side_effect=OSError(errno.ENOLCK, "No locks available"))
+    # When the receipt is appended
+    with monkeypatch.context() as patch:
+        patch.setattr(fcntl, "flock", refuse)
+        answer = _append()
+    # Then the command fails, and the ledger is as good as it was
+    assert answer == (2, "avow.file.error")
+    assert _contents(recorded) == before
+    _assert_usable()
 
 
 @pytest.mark.parametrize("earlier", [0, 1, 2], ids=["new head", "entry", "folder"])
