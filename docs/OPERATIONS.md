@@ -65,8 +65,10 @@ new one, and append the receipts that still check out.
 
 From `0.7.0` on, an append that can't write everything takes its entry out of the ledger again. On a
 full disk, for example, it prints `avow.file.error`, and both files are as they were. Make room and
-append the receipt again. `0.6.0` and older leave the entry, or a part of it, in the ledger, and then
-no append works any more. [Ledger recovery](#ledger-recovery) gets you out of that.
+append the receipt again. If it can't take the entry out either, it exits with `3`. That happens, for
+example, if you made the ledger append-only with `chflags uappnd` or `chattr +a`. `0.6.0` and older
+always leave the entry, or a part of it, in the ledger, and then no append works any more.
+[Ledger recovery](#ledger-recovery) gets you out of both.
 
 Two things `append` can't tell you. It doesn't know which key you trust, so the first receipt in a
 ledger may come from any key. And it reads only the last line. If someone changes an older line,
@@ -146,9 +148,10 @@ Expected failures write one stable code to standard error. They do not echo argu
 payloads, key bytes, exception messages, tracebacks, or usage text. Parser, validation,
 key, file, receipt-schema, canonicalization, signer, signature, payload-hash, ledger
 configuration, lock, size, read, parse, integrity, and head-read failures exit `2`.
-If the ledger and its head file disagree, `avow ledger append` exits with `3`. It does the same if it
-put the new head in place and then couldn't flush that to the disk. In `0.6.0` and older, any other
-failure to write the head file also exits with `3`, because the entry is already in the ledger by then.
+`avow ledger append` exits with `3` when you have to look at the two files yourself: if they disagree,
+if it couldn't take an unfinished entry out again, or if it put the new head in place and then couldn't
+flush that to the disk. In `0.6.0` and older, any other failure to write the head file also exits with
+`3`, because the entry is already in the ledger by then.
 
 A file in which a field appears twice gets the code for any damage to that kind of file:
 

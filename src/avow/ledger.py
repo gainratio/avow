@@ -326,8 +326,11 @@ def _cut_back(handle: FileIO, size: int) -> None:
 
     Half an entry stops every later command, and so does one that its pin doesn't count. The
     caller holds the lock, so what is cut off is its own."""
-    handle.truncate(size)
-    os.fsync(handle.fileno())
+    try:
+        handle.truncate(size)
+        os.fsync(handle.fileno())
+    except OSError as exc:
+        raise LedgerRecoveryRequired("an unfinished entry could not be taken out") from exc
 
 
 def _require_append_limits(size: int, entry: LedgerEntry, encoded: bytes) -> None:
@@ -607,6 +610,14 @@ def _require_current_pin(current: LedgerHead, path: Path) -> None:
         raise LedgerRecoveryRequired("ledger head requires operator recovery")
 
 
+def _is_pinned(head: LedgerHead, path: Path) -> bool:
+    """Whether ``head`` is the pin in place. One that can't be read, as on a lost disk, isn't."""
+    try:
+        return read_head(path) == head
+    except LedgerHeadUnreadable:
+        return False
+
+
 def append_and_save_head[S: Subject](
     receipt: SignedReceipt[S],
     *,
@@ -621,21 +632,32 @@ def append_and_save_head[S: Subject](
         return _combined_existing(receipt, handle, path, head_path)
 
 
+def _take_back(staged: Path, handle: FileIO, size: int) -> None:
+    """Delete a pin that was never put in place, and then take out its entry.
+
+    In this order, because a full APFS disk can't shorten the ledger before something is deleted."""
+    try:
+        discard_staged(staged)
+    finally:
+        _cut_back(handle, size)
+
+
 def _commit_with_pin(
     encoded: bytes, head: LedgerHead, handle: FileIO, path: Path, pin: Path
 ) -> None:
     """Append the entry and rename its pin into place, or change neither file.
 
-    The pin is written out first, so only a crash right before the rename can part the two."""
+    The pin is written out first, so only a crash or a kill right before the rename can part the
+    two. If the entry can't be taken out after an error, ``LedgerRecoveryRequired`` says so."""
     size = os.fstat(handle.fileno()).st_size
     staged = stage_bytes(_head_bytes(head), path=pin)
     try:
         _write_entry(encoded, handle, path)
         os.replace(staged, pin)
-    finally:
-        if staged.exists():  # the rename did not happen, so no pin counts the entry
-            _cut_back(handle, size)
-            discard_staged(staged)
+    except BaseException:
+        if not _is_pinned(head, pin):
+            _take_back(staged, handle, size)
+        raise
     with _coded_head_failure(pin):
         sync_directory(pin.parent)
 
@@ -658,5 +680,5 @@ def read_head(path: Path) -> LedgerHead:
     is a failure — never a licence to verify the ledger against itself."""
     try:
         return LedgerHead.model_validate_json(path.read_text(encoding="utf-8"))
-    except (OSError, ValidationError) as exc:
+    except (OSError, ValueError) as exc:  # unreadable, or not UTF-8, not JSON, not a head
         raise LedgerHeadUnreadable(f"pinned ledger head is unusable: {path}") from exc

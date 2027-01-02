@@ -991,14 +991,14 @@ def test_should_clean_staged_head_and_preserve_pin_when_file_sync_fails(
 def test_should_fail_closed_when_the_pinned_head_is_missing_or_unusable(
     tmp_path: Path,
 ) -> None:
-    # Given no pin at all, and a pin whose contents are not a head
-    junk = tmp_path / "junk.head"
+    # Given no pin at all, a pin whose contents are not a head, and one that isn't even text
+    junk, noise = tmp_path / "junk.head", tmp_path / "noise.head"
     junk.write_text("not a head", encoding="utf-8")
-    # Then reading either fails closed rather than falling back to the file's own head
-    with pytest.raises(LedgerHeadUnreadable):
-        read_head(tmp_path / "absent.head")
-    with pytest.raises(LedgerHeadUnreadable):
-        read_head(junk)
+    noise.write_bytes(b"\xff\xfe")
+    # Then reading any of them fails closed rather than falling back to the file's own head
+    for pin in (tmp_path / "absent.head", junk, noise):
+        with pytest.raises(LedgerHeadUnreadable):
+            read_head(pin)
 
 
 def test_current_head_reports_what_the_file_claims_including_when_empty(

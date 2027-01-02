@@ -8,19 +8,29 @@ from __future__ import annotations
 import errno
 import fcntl
 import os
-import resource
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
+from contextlib import suppress
 from itertools import chain, repeat
 from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
+from full_disk import room_in_a_file
+from pydantic import BaseModel, ConfigDict
 from typer.testing import CliRunner
 
-from avow import SignedReceipt, append, generate_signing_key, sign_payload
+from avow import (
+    SignedReceipt,
+    append,
+    generate_signing_key,
+    load_signing_key,
+    public_key_hex,
+    sign_payload,
+    verify_receipt,
+)
 from avow.canonical import JsonValue
 from avow.cli import app
+from avow.errors import PayloadHashMismatch
 
 _RUNNER = CliRunner()
 _RECEIPT = Path("receipt.json")
@@ -132,15 +142,37 @@ def test_should_refuse_a_record_that_is_too_deep_for_a_ledger_line(recorded: Pat
     _assert_usable()
 
 
-@contextmanager
-def _room_in_a_file(size: int) -> Iterator[None]:
-    """Let the kernel cut a write off at ``size`` bytes and refuse the rest, like a full disk."""
-    soft, hard = resource.getrlimit(resource.RLIMIT_FSIZE)
-    resource.setrlimit(resource.RLIMIT_FSIZE, (size, hard))
-    try:
-        yield
-    finally:
-        resource.setrlimit(resource.RLIMIT_FSIZE, (soft, hard))
+class _Approval(BaseModel):
+    model_config = ConfigDict(frozen=True)
+    approved_by: str
+
+
+class _Payment(_Approval):
+    amount: int
+
+
+def test_should_refuse_a_receipt_that_its_type_writes_down_without_a_signed_field(
+    recorded: Path,
+) -> None:
+    # Given a receipt for a payment that checks out in Python, in a type that has no amount
+    key = load_signing_key(Path("signing.key"))
+    signed = sign_payload(_Payment(approved_by="dana", amount=500), key)
+    receipt = SignedReceipt[_Approval](
+        schema=signed.receipt_schema,
+        payload=signed.payload,
+        payload_hash=signed.payload_hash,
+        public_key=signed.public_key,
+        signature=signed.signature,
+    )
+    verify_receipt(receipt, expected_public_key=public_key_hex(key))
+    assert "amount" not in receipt.model_dump_json()
+    before = _contents(recorded)
+    # When it is appended
+    with pytest.raises(PayloadHashMismatch):
+        append(receipt, path=Path("ledger.jsonl"))
+    # Then append refuses the line it would have written, and the ledger is as good as it was
+    assert _contents(recorded) == before
+    _assert_usable()
 
 
 def test_should_leave_no_half_line_when_the_disk_is_full(recorded: Path) -> None:
@@ -148,7 +180,7 @@ def test_should_leave_no_half_line_when_the_disk_is_full(recorded: Path) -> None
     before = _contents(recorded)
     room = len(before["ledger.jsonl"]) * 3 // 2
     # When the receipt is appended
-    with _room_in_a_file(room):
+    with room_in_a_file(room):
         answer = _append()
     # Then the command fails, and the ledger is as good as it was
     assert answer == (2, "avow.file.error")
@@ -166,7 +198,7 @@ def test_should_leave_no_half_line_when_python_code_appends_on_a_full_disk(recor
     before = _contents(recorded)
     room = len(before["ledger.jsonl"]) * 3 // 2
     # When Python code appends the receipt, without a head file
-    with _room_in_a_file(room), pytest.raises(OSError, match="too large"):
+    with room_in_a_file(room), pytest.raises(OSError, match="too large"):
         _append_in_python()
     # Then the ledger is as good as it was
     assert _contents(recorded) == before
@@ -186,6 +218,124 @@ def test_should_leave_no_entry_when_ctrl_c_stops_python_code_that_appends(
     # Then the ledger is as good as it was
     assert _contents(recorded) == before
     _assert_usable()
+
+
+def _is_ledger(descriptor: int) -> bool:
+    return os.path.samestat(os.fstat(descriptor), Path("ledger.jsonl").stat())
+
+
+def test_should_make_room_before_it_takes_an_entry_out(
+    recorded: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Given a full disk that can't even shorten the ledger while the new head takes up room.
+    # APFS, the file system of every Mac, is like that
+    before = _contents(recorded)
+    flush = os.fsync
+
+    def flush_if_there_is_room(descriptor: int) -> None:
+        if _is_ledger(descriptor) and list(recorded.glob(".ledger.head.*")):
+            raise OSError(errno.ENOSPC, "No space left on device")
+        flush(descriptor)
+
+    # When the receipt is appended
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "fsync", flush_if_there_is_room)
+        answer = _append()
+    # Then the command fails, and the ledger is as good as it was
+    assert answer == (2, "avow.file.error")
+    assert _contents(recorded) == before
+    _assert_usable()
+
+
+def test_should_take_the_entry_out_even_if_the_temporary_file_cannot_be_deleted(
+    recorded: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Given a disk that neither renames the new head into place nor deletes it
+    before = Path("ledger.jsonl").read_bytes()
+    refuse = Mock(side_effect=OSError(errno.EIO, "Input/output error"))
+    # When the receipt is appended
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "replace", refuse)
+        patch.setattr(os, "unlink", refuse)
+        answer = _append()
+    # Then the command fails, and the ledger is as good as it was
+    assert answer == (2, "avow.file.error")
+    assert Path("ledger.jsonl").read_bytes() == before
+    _assert_usable()
+
+
+def test_should_keep_no_entry_when_the_disk_with_the_head_is_pulled_out(
+    recorded: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Given a head file on a stick, which is pulled out just before the new head is in place
+    stick, pulled_out = Path("stick"), Path("pulled out")
+    stick.mkdir()
+    Path("ledger.head").rename(stick / "ledger.head")
+    before = Path("ledger.jsonl").read_bytes()
+    rename = os.replace
+
+    def pull_out_and_rename(staged: Path, head: Path) -> None:
+        stick.rename(pulled_out)
+        rename(staged, head)
+
+    # When the receipt is appended
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "replace", pull_out_and_rename)
+        answer = _append(head="stick/ledger.head")
+    # Then the command fails, and the ledger still fits the head on the stick
+    assert answer == (2, "avow.file.error")
+    assert Path("ledger.jsonl").read_bytes() == before
+    (pulled_out / "ledger.head").rename("ledger.head")
+    _assert_usable()
+
+
+def test_should_ask_for_recovery_when_the_entry_cannot_be_taken_out(
+    recorded: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Given a disk that breaks after it has stored the new head, and flushes nothing any more
+    flush = Mock(side_effect=chain([None], repeat(OSError(errno.EIO, "Input/output error"))))
+    # When the receipt is appended
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "fsync", flush)
+        answer = _append()
+    # Then the command doesn't claim that the ledger is as it was
+    assert answer == (3, "avow.ledger_recovery_required")
+
+
+def _is_locked() -> bool:
+    """Whether another program has to wait before it can append."""
+    with Path("ledger.jsonl").open("rb") as other:
+        try:
+            fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return True
+    return False
+
+
+@pytest.mark.parametrize(
+    ("append_one", "flushes"),
+    [
+        pytest.param(_append, 3, id="new head, entry, shortened ledger"),
+        pytest.param(_append_in_python, 2, id="entry, shortened ledger"),
+    ],
+)
+def test_should_let_no_other_program_append_until_the_entry_is_out_again(
+    recorded: Path, monkeypatch: pytest.MonkeyPatch, append_one: Callable[[], object], flushes: int
+) -> None:
+    # Given a disk that refuses to flush the new entry
+    locked: list[bool] = []
+
+    def flush(_descriptor: int) -> None:
+        locked.append(_is_locked())
+        if len(locked) == flushes - 1:
+            raise OSError(errno.ENOSPC, "No space left on device")
+
+    # When the receipt is appended
+    with monkeypatch.context() as patch, suppress(OSError):
+        patch.setattr(os, "fsync", flush)
+        append_one()
+    # Then the ledger was locked all the time, so nobody else's entry was cut off
+    assert locked == [True] * flushes
 
 
 def test_should_not_add_an_entry_whose_head_cannot_be_written(recorded: Path) -> None:

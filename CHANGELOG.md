@@ -60,9 +60,13 @@ Receipts that `0.6.0` could read from a file still verify, unless they are one o
 - **A full disk no longer breaks a ledger.** When `avow ledger append` ran out of space, it left the
   new entry, or a part of it, in the ledger. After that, no append worked any more. Now it takes the
   entry out again and prints `avow.file.error`, so you can make room and append the receipt again.
-  The same goes for any other failed write, and for Ctrl-C.
-  [OPERATIONS.md](docs/OPERATIONS.md#ledger-recovery) says how to repair a ledger that an older
-  version left like this.
+  The same goes for any other failed write, and for Ctrl-C. If it can't take the entry out either, it
+  exits with `3`. A crash or a `kill` at the wrong moment can still leave one entry too many.
+  [OPERATIONS.md](docs/OPERATIONS.md#ledger-recovery) says how to repair such a ledger, also one from
+  an older version.
+- **A head file with bytes that aren't text gets the right code.** Both ledger commands printed
+  `avow.key.invalid` for it. Now they treat it like any other damaged head file: `append` prints
+  `avow.ledger_recovery_required`, and `verify` prints `avow.ledger_head_unreadable`.
 - **Avow asks for pydantic `2.11` or newer.** It allowed `2.10`, and with that `avow sign` wrote a
   receipt that `avow verify` refuses with `avow.input.invalid`. If you have such a receipt, rename its
   field `receipt_schema` to `schema`. The signature doesn't cover that name, so it then verifies.
@@ -73,8 +77,8 @@ Receipts that `0.6.0` could read from a file still verify, unless they are one o
   two keys in it. Now `append` refuses the second key with `avow.signer_mismatch`. Keep one ledger
   per key.
 - **`avow ledger append` exits with `2`, not `3`, if it can't write the head file.** `3` means that you
-  have to repair something, and now there is nothing to repair. In Python, `append_and_save_head`
-  raises the `OSError` itself there, and no longer `LedgerHeadWriteFailed`.
+  have to look at the two files yourself, and now both are as they were. In Python,
+  `append_and_save_head` raises the `OSError` itself there, and no longer `LedgerHeadWriteFailed`.
 - **One limit for nested records in both languages.** A value may sit inside at most 199 lists and
   objects. Python used to sign a deeper record and then couldn't read its own receipt. TypeScript had
   no limit, so it signed and checked receipts that Python refuses. Now neither signs nor checks a
