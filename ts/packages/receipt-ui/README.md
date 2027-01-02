@@ -72,7 +72,9 @@ and renders just the one-line verdict; `ReceiptPanel` adds the envelope metadata
 (algorithm, shortened signer key, payload hash, signature) and the payload body.
 
 The verdict lives in the `useReceiptVerification` hook if you want to build your
-own presentation; `StatusPill` is the standalone verdict chip.
+own presentation; `StatusPill` is the standalone verdict chip. If you pass your own
+`verify`, define it outside your component. A new function on every render starts the
+check again every time, and it never ends.
 
 ## Localize
 
