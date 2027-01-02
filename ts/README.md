@@ -1,7 +1,8 @@
 # Avow for TypeScript
 
-Avow signs a JSON record and gives you a receipt. Anyone with your public key can check the
-receipt on their own machine, offline, and see that the record is exactly what you signed.
+A Python and TypeScript library that signs a JSON record, such as an approval, so anyone can check offline that it's exactly what you signed.
+
+Signing gives you a receipt, which anyone with your public key can check on their own machine.
 
 This folder is version `0.6.0`, which needs Node.js 22.22.2 or newer. npm still has `0.5.3`, which
 needs Node.js 22.13. `parseReceipt` and the strict check of a receipt's fields, both described below,

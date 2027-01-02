@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "avow"
 dynamic = ["version"]
-description = "Avow signs a JSON record and gives you a receipt, a file anyone can check offline to see that it is exactly what you signed."
+description = "A Python and TypeScript library that signs a JSON record, such as an approval, so anyone can check offline that it's exactly what you signed."
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"

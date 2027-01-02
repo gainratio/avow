@@ -1,6 +1,6 @@
 # Avow
 
-Avow signs a JSON record and gives you a receipt, a file anyone can check offline to see that it is exactly what you signed.
+A Python and TypeScript library that signs a JSON record, such as an approval, so anyone can check offline that it's exactly what you signed.
 
 [![CI](https://github.com/gainratio/avow/actions/workflows/ci.yml/badge.svg)](https://github.com/gainratio/avow/actions/workflows/ci.yml)
 [![License](https://img.shields.io/github/license/gainratio/avow)](LICENSE)
