@@ -16,8 +16,8 @@ With Avow, you sign the approval when you make it. The customer gets one small f
 and your public key. They can check on their own computer, with no internet, that this is exactly
 what you signed. If one word was changed along the way, the check fails.
 
-In 0.6.0 and older, [a field that appears twice](SECURITY.md#a-field-that-appears-twice) can slip
-through: the check uses the last copy. The next version refuses such a file.
+In 0.6.0 and older, someone can [add a second, false `approved_by`](SECURITY.md#known-problems), and
+the check still passes. From 0.7.0 on, Avow refuses such a file.
 
 Use it from the command line, Python, or TypeScript.
 

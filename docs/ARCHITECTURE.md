@@ -10,11 +10,10 @@ You give Avow a JSON record and a private signing key. It writes the record in o
 canonical byte form (RFC 8785, so the same data always produces the same bytes), takes
 its SHA-256 fingerprint, and signs those bytes with Ed25519. The receipt holds the record,
 the fingerprint, the signer's public key, and the signature. A verifier first makes sure that
-the file is exactly one receipt. (The next version also refuses one in which a field appears
-twice.) Then it recomputes the fingerprint, requires the signer to be the public key it was
-given separately (never the one inside the receipt), and checks the signature, all offline. An
-optional ledger chains receipts together. If you keep a copy of its head file somewhere else, a
-deleted, inserted, reordered, or cut-off entry is caught.
+the file is exactly one receipt. Then it recomputes the fingerprint, requires the signer to be
+the public key it was given separately (never the one inside the receipt), and checks the
+signature, all offline. An optional ledger chains receipts together. If you keep a copy of its
+head file somewhere else, a deleted, inserted, reordered, or cut-off entry is caught.
 
 ```mermaid
 flowchart LR
@@ -133,9 +132,7 @@ gitignored here and must never be committed; share only the `.pub` file.
   and a final head you pinned somewhere the writer cannot rewrite.
 - **Refuses rather than warns:** any mismatch (altered record, wrong signer, bad
   signature, unknown receipt schema) raises a typed error with a stable `avow.*` code
-  and never returns a partial result. From the next version on, a file in which a field appears
-  twice is refused too (`avow.input.invalid`), because programs don't agree on which copy counts.
-  `avow sign` refuses a private key file that other users can read
+  and never returns a partial result. `avow sign` refuses a private key file that other users can read
   (`avow.key_permissions_insecure`), and `avow ledger append` stops with
   `avow.ledger_recovery_required` when the ledger and its head file disagree.
 - **Not protected:** the truth or freshness of the record; a different version signed later by
@@ -208,14 +205,16 @@ not encryption or redaction.
   of the same record later. Both receipts verify, and neither shows when it was signed. If
   others need to know that the signer didn't change a record, give them its receipt, or the
   ledger head that covers it, on the day it is signed.
-- **Avow can only judge text that it reads itself.** If something else reads the text first, a field
-  that appears twice is already down to one copy, and Avow can't tell. `json.loads` and `JSON.parse`
-  do this. So do a web framework that hands you parsed JSON, and a Pydantic model that has a receipt
-  as one of its fields. Use the `avow` command, `SignedReceipt[...].model_validate_json(text)`, or
-  `parseReceipt(text)`.
-- **Your own Pydantic model can change what is checked.** Pydantic drops fields that it doesn't know
-  and converts types, unless the model sets `extra="forbid"` and `strict=True`. The check then covers
-  what is left, not the file.
+- **Avow can only judge text that it reads itself.** Someone can put a second, false `approved_by` in
+  front of the real one. From `0.7.0` on, Avow refuses that file. But `json.loads` and `JSON.parse`
+  drop the false copy without a word. So do a web framework that hands you parsed JSON, and a Pydantic
+  model that has a receipt as one of its fields. Use the `avow` command,
+  `SignedReceipt[...].model_validate_json(text)`, or `parseReceipt(text)`.
+- **Your own Pydantic model can change what is checked.** Pydantic drops fields that a model doesn't
+  know, fills in missing ones and converts types. From `0.7.0` on,
+  `SignedReceipt[YourModel].model_validate_json(text)` refuses a file that the model would change. If
+  something else parses the text first, check it with `JsonValue`, then build your model from
+  `receipt.payload`.
 - **Not a replay defence.** A valid receipt verifies identically every time it is
   presented; Avow keeps no nonce, audience, or expiry state. Callers that need replay
   protection put those claims inside their own signed payload and check them after
@@ -270,11 +269,9 @@ alias. Its TypeScript half refuses malformed receipts with a fixed code, needs N
 22.22.2, and updates `canonicalize`, Vitest, TypeScript, and jsdom. That half is in this
 repository and not on npm yet.
 
-**In this repository, not released yet:** refusing a file in which a field appears twice,
-`parseReceipt` in TypeScript, one limit for nested records, and the same answer in both languages for
-[receipts that only TypeScript accepted](../SECURITY.md#receipts-that-typescript-accepts-and-python-refuses).
-`0.6.0` and older use the last copy of
-[a field that appears twice](../SECURITY.md#a-field-that-appears-twice).
+**In this repository, for `0.7.0`:** the fixes for the [known problems](../SECURITY.md#known-problems),
+`parseReceipt` in TypeScript, and one limit for nested records. The [changelog](../CHANGELOG.md) has
+the whole list.
 
 **Not shipped:** KMS or HSM support for signing keys. Replay protection stays with the
 caller by design; see
