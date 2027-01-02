@@ -268,7 +268,7 @@ async function codeFor(text: string, publicKey: string): Promise<string> {
 
 describe("a receipt that arrives as text gets the answer of `avow verify`", () => {
   it("reads every text that the Python suite reads", () => {
-    expect(receiptTexts.length).toBe(62);
+    expect(receiptTexts.length).toBe(66);
   });
 
   it.each(receiptTexts)("$name: $code", async (vector) => {
@@ -282,19 +282,22 @@ describe("a receipt that arrives as text gets the answer of `avow verify`", () =
     expect(() => parseReceipt(text)).toThrow(ReceiptSchemaMismatch);
   });
 
-  it("signs and checks no record that is too deep for Python to read", async () => {
-    const vector = receiptTexts.find(
-      ({ name }) => name === "nested_200_levels_deep",
-    );
-    const receipt = JSON.parse(vector?.text ?? "") as SignedReceipt<JsonValue>;
-    const refusal = { code: "avow.canonicalization_failed" };
-    await expect(
-      verifySignature(receipt, receipt.public_key),
-    ).rejects.toMatchObject(refusal);
-    await expect(
-      signPayload(receipt.payload, data.seed_hex),
-    ).rejects.toMatchObject(refusal);
-  });
+  it.each(["nested_200_levels_deep", "nested_200_levels_deep_in_a_later_item"])(
+    "signs and checks no record that is %s",
+    async (tooDeep) => {
+      const vector = receiptTexts.find(({ name }) => name === tooDeep);
+      const receipt = JSON.parse(
+        vector?.text ?? "",
+      ) as SignedReceipt<JsonValue>;
+      const refusal = { code: "avow.canonicalization_failed" };
+      await expect(
+        verifySignature(receipt, receipt.public_key),
+      ).rejects.toMatchObject(refusal);
+      await expect(
+        signPayload(receipt.payload, data.seed_hex),
+      ).rejects.toMatchObject(refusal);
+    },
+  );
 
   it("refuses nesting too deep to read with a code, not a RangeError", async () => {
     const receipt = await signPayload("deep", data.seed_hex);

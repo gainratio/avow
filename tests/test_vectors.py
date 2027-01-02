@@ -114,7 +114,7 @@ def test_should_reject_every_invalid_vector() -> None:
 
 
 def test_should_hold_every_shared_receipt_text() -> None:
-    assert len(_RECEIPT_TEXTS) == 62
+    assert len(_RECEIPT_TEXTS) == 66
 
 
 @pytest.mark.parametrize(
@@ -135,9 +135,10 @@ def test_should_print_the_shared_code_for_a_receipt_text(
     assert result.output == f"{code}\n"
 
 
-def test_should_sign_and_check_no_record_that_is_too_deep_to_read() -> None:
+@pytest.mark.parametrize("where", ["", "_in_a_later_item"])
+def test_should_sign_and_check_no_record_that_is_too_deep_to_read(where: str) -> None:
     # Given a receipt object whose record is one level deeper than Avow can read from a file
-    vector = next(v for v in _RECEIPT_TEXTS if v["name"] == "nested_200_levels_deep")
+    vector = next(v for v in _RECEIPT_TEXTS if v["name"] == f"nested_200_levels_deep{where}")
     receipt = SignedReceipt[JsonValue].model_validate(json.loads(vector["text"]))
     # Then Avow neither accepts it nor signs the record again
     with pytest.raises(CanonicalizationFailed):

@@ -37,9 +37,9 @@ def _nested(innermost: JsonValue, *, levels: int) -> JsonValue:
     return innermost
 
 
-def _too_deep_text() -> str:
-    """A genuine signature over a record that is one level too deep, so Avow won't make it."""
-    key, record = SigningKey(TEST_SEED), _nested("dana", levels=200)
+def _signed_anyway(record: JsonValue) -> str:
+    """A genuine signature over a record that Avow won't sign, because it is nested too deep."""
+    key = SigningKey(TEST_SEED)
     signature = key.sign(canonical_bytes(record)).signature
     return receipt_by_hand(record, bytes(key.verify_key), signature)
 
@@ -48,6 +48,11 @@ def _insert(extra: str, *, before: str, text: str) -> str:
     """Put ``extra`` in front of the one place where ``before`` occurs."""
     assert text.count(before) == 1, f"{before} must occur exactly once"
     return text.replace(before, extra + before)
+
+
+def _before_schema() -> str:
+    """A genuine receipt in the form of Avow 0.4.x and older."""
+    return _receipt_text(_APPROVAL).replace('"schema":"avow.receipt/v1",', "")
 
 
 def _escaped_colon_text() -> str:
@@ -77,7 +82,7 @@ def _genuine_texts() -> dict[str, str]:
     return {
         "untouched": genuine,
         "spread_over_lines": json.dumps(json.loads(genuine), indent=2, separators=(",", " : ")),
-        "sealed_before_schema": genuine.replace('"schema":"avow.receipt/v1",', ""),
+        "sealed_before_schema": _before_schema(),
         "signature_in_capitals": genuine.replace(signature, signature.upper()),
         "colon_written_as_an_escape": _escaped_colon_text(),
         **{name: _receipt_text(subject) for name, subject in subjects.items()},
@@ -91,6 +96,7 @@ def _repeated_texts() -> dict[str, str]:
     return {
         "payload_field_twice": _insert(forged, before=approver, text=genuine),
         "payload_field_three_times": _insert(forged * 2, before=approver, text=genuine),
+        "other_fields_between_the_copies": _insert('"release":"x",', before=approver, text=genuine),
         "same_value_twice": _insert(f"{approver},", before=approver, text=genuine),
         "repeat_behind_an_escaped_colon": _insert(
             forged, before=approver, text=_escaped_colon_text()
@@ -112,19 +118,20 @@ def _repeated_texts() -> dict[str, str]:
 
 def _malformed_texts() -> dict[str, str]:
     """Texts that hold less or more than exactly one receipt."""
-    genuine = _receipt_text(_APPROVAL)
+    genuine, note = _receipt_text(_APPROVAL), '"note":"approved by the board",'
     payload = f'"payload":{canonical_bytes(_APPROVAL).decode()},'
+    deep_in_a_later_item: JsonValue = {"a": 1, "b": [2, _nested("dana", levels=198)]}
     return {
         "no_receipt_at_all": "null",
         "payload_removed": genuine.replace(payload, ""),
         "signature_removed": genuine.split(',"signature"')[0] + "}",
-        "unknown_field_beside_payload": _insert(
-            '"note":"approved by the board",', before='"payload":', text=genuine
-        ),
+        "unknown_field_beside_payload": _insert(note, before='"payload":', text=genuine),
+        "unknown_field_and_no_schema": _insert(note, before='"payload":', text=_before_schema()),
         "lookalike_payload_name": _insert(
             '"p\u0430yload":{"approved_by":"mallory"},', before='"payload":', text=genuine
         ),
-        "nested_200_levels_deep": _too_deep_text(),
+        "nested_200_levels_deep": _signed_anyway(_nested("dana", levels=200)),
+        "nested_200_levels_deep_in_a_later_item": _signed_anyway(deep_in_a_later_item),
         "second_receipt_after_the_first": genuine + genuine,
         "byte_order_mark": "\ufeff" + genuine,
     }
@@ -136,6 +143,7 @@ def _spaced_texts() -> dict[str, str]:
     return {
         "space_in_the_signature": genuine.replace(signature, f"{signature} "),
         "line_break_in_the_signature": genuine.replace(signature, f"{signature}\\n"),
+        "space_after_the_signature": genuine.removesuffix('"}') + ' "}',
     }
 
 
