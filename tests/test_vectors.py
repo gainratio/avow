@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 
 import pytest
-from nacl.signing import SigningKey
+from nacl.signing import SigningKey, VerifyKey
 from typer.testing import CliRunner
 
 from avow import (
@@ -25,7 +25,7 @@ from avow import (
 )
 from avow.canonical import JsonValue
 from avow.cli import app
-from avow.errors import CanonicalizationFailed
+from avow.errors import CanonicalizationFailed, SignatureBytesInvalid
 
 _CANONICAL = Path("testdata/vectors/canonical.json")
 _RECEIPTS = Path("testdata/vectors/receipts.json")
@@ -114,22 +114,34 @@ def test_should_reject_every_invalid_vector() -> None:
 
 
 def test_should_hold_every_shared_receipt_text() -> None:
-    assert len(_RECEIPT_TEXTS["texts"]) == 34
+    assert len(_RECEIPT_TEXTS) == 51
 
 
 @pytest.mark.parametrize(
-    ("code", "text"),
-    [pytest.param(each["code"], each["text"], id=each["name"]) for each in _RECEIPT_TEXTS["texts"]],
+    ("code", "public_key", "text"),
+    [pytest.param(v["code"], v["public_key"], v["text"], id=v["name"]) for v in _RECEIPT_TEXTS],
 )
 def test_should_print_the_shared_code_for_a_receipt_text(
-    tmp_path: Path, code: str, text: str
+    tmp_path: Path, code: str, public_key: str, text: str
 ) -> None:
     # Given a receipt text that the TypeScript suite judges too
     receipt, signer = tmp_path / "receipt.json", tmp_path / "signer.pub"
     receipt.write_bytes(text.encode())
-    signer.write_text(_RECEIPT_TEXTS["public_key"], encoding="utf-8")
+    signer.write_text(public_key, encoding="utf-8")
     # When the command verifies it
     verify = ("verify", "--receipt", str(receipt), "--public-key", str(signer))
     result = CliRunner().invoke(app, verify)
     # Then it prints the shared code and nothing else
     assert result.output == f"{code}\n"
+
+
+def test_should_refuse_an_odd_nonce_whatever_libsodium_says(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Given a libsodium that accepts an odd nonce, as its development branch does
+    monkeypatch.setattr(VerifyKey, "verify", lambda *_: b"")
+    vector = next(v for v in _RECEIPT_TEXTS if v["name"] == "odd_nonce")
+    receipt = SignedReceipt[JsonValue].model_validate_json(vector["text"])
+    # Then Avow still refuses the receipt
+    with pytest.raises(SignatureBytesInvalid):
+        verify_signature(receipt, expected_public_key=vector["public_key"])

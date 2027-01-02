@@ -270,9 +270,10 @@ alias. Its TypeScript half refuses malformed receipts with a fixed code, needs N
 22.22.2, and updates `canonicalize`, Vitest, TypeScript, and jsdom. That half is in this
 repository and not on npm yet.
 
-**In this repository, not released yet:** refusing a file in which a field appears twice, and
-`parseReceipt` in TypeScript. `0.6.0` and older use the last copy. See
-[SECURITY.md](../SECURITY.md#a-field-that-appears-twice).
+**In this repository, not released yet:** refusing a file in which a field appears twice,
+`parseReceipt` in TypeScript, and the same answer in both languages for
+[weak and changed public keys](../SECURITY.md#a-weak-public-key-in-typescript). `0.6.0` and older
+use the last copy of [a field that appears twice](../SECURITY.md#a-field-that-appears-twice).
 
 **Not shipped:** KMS or HSM support for signing keys. Replay protection stays with the
 caller by design; see

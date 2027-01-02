@@ -17,6 +17,7 @@ import copy
 from collections.abc import Mapping
 from typing import Final, Literal, overload
 
+from nacl.bindings import crypto_core_ed25519_BYTES, crypto_core_ed25519_is_valid_point
 from nacl.exceptions import BadSignatureError
 from nacl.signing import SigningKey, VerifyKey
 from pydantic import (
@@ -196,11 +197,24 @@ def _require_signer[SubjectT: Subject](
         raise SignerMismatch("receipt public key is not the expected signer")
 
 
+def _require_honest_points(signature: bytes, public_key: bytes) -> None:
+    """Refuse a key or nonce that no honest signer makes, whatever libsodium thinks of it.
+
+    The nonce is the first half of a signature. A signer can add a small point, one that
+    becomes zero when multiplied by eight, to it or to the key. Some checkers accept the
+    receipt and others refuse it. Released versions of libsodium catch most of these, and
+    its development branch fewer."""
+    nonce = signature[:crypto_core_ed25519_BYTES]
+    if not all(crypto_core_ed25519_is_valid_point(point) for point in (public_key, nonce)):
+        raise BadSignatureError("the key or the nonce is not a multiple of the base point")
+
+
 def _check_signature_bytes(message: bytes, signature: str, public_key: str) -> None:
     """Translate malformed or invalid signature bytes to one coded failure."""
     try:
-        verifier = VerifyKey(bytes.fromhex(public_key))
-        verifier.verify(message, bytes.fromhex(signature))
+        signed, key = bytes.fromhex(signature), bytes.fromhex(public_key)
+        VerifyKey(key).verify(message, signed)
+        _require_honest_points(signed, key)
     except (ValueError, BadSignatureError) as exc:
         raise SignatureBytesInvalid("signature does not match payload") from exc
 

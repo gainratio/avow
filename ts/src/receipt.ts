@@ -13,7 +13,7 @@
  * mirroring `avow.envelope.verify_signature` step-for-step and error-for-error.
  */
 
-import { etc, signAsync, verifyAsync } from "@noble/ed25519";
+import { etc, Point, signAsync, verifyAsync } from "@noble/ed25519";
 import {
   canonicalBytes,
   contentHash,
@@ -36,6 +36,8 @@ export const RECEIPT_SCHEMA = "avow.receipt/v1" as const;
 
 const TEXT_FIELDS = ["payload_hash", "public_key", "signature"] as const;
 const RECEIPT_FIELDS: readonly string[] = ["schema", "payload", ...TEXT_FIELDS];
+/** A signature is a nonce of 32 bytes, which is a point like the public key, and a number. */
+const NONCE_BYTES = 32;
 
 /**
  * A signed subject: the subject plus its content-hash, public key and signature.
@@ -70,14 +72,35 @@ export async function signPayload<S extends JsonValue>(
   };
 }
 
+/**
+ * Whether this key made this signature, by the same rule as the Python half.
+ *
+ * Strict mode (`zip215: false`) refuses a weak key, under which anyone can make a
+ * signature. It still accepts a nonce of zero, and a key or nonce to which its signer
+ * added a small point. Python refuses those, so one receipt would get two answers.
+ * `tests/forged_receipts.py` explains these points and makes an example of each.
+ */
+async function isGenuine(
+  signature: Uint8Array,
+  message: Uint8Array,
+  key: Uint8Array,
+): Promise<boolean> {
+  const nonce = signature.subarray(0, NONCE_BYTES);
+  return (
+    (await verifyAsync(signature, message, key, { zip215: false })) &&
+    Point.fromBytes(key).isTorsionFree() &&
+    Point.fromBytes(nonce).assertValidity().isTorsionFree()
+  );
+}
+
 async function checkSignatureBytes(
   message: Uint8Array,
   signatureHex: string,
   publicKeyHexPinned: string,
 ): Promise<void> {
-  let ok: boolean;
+  let genuine: boolean;
   try {
-    ok = await verifyAsync(
+    genuine = await isGenuine(
       etc.hexToBytes(signatureHex),
       message,
       etc.hexToBytes(publicKeyHexPinned),
@@ -87,7 +110,7 @@ async function checkSignatureBytes(
       cause,
     });
   }
-  if (!ok) {
+  if (!genuine) {
     throw new SignatureBytesInvalid("signature does not match payload");
   }
 }

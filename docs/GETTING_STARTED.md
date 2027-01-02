@@ -134,9 +134,10 @@ A typical small change: make canonical JSON reject a new kind of value, with a t
 
 3. Make the change in `src/avow/canonical.py` (the `_validate_*` functions decide what
    is accepted). Run the file again until it passes.
-4. If the rule must hold in TypeScript too, add the value to `tests/gen_vectors.py`,
-   regenerate the shared vectors with `uv run python tests/gen_vectors.py`, and make
-   `ts/src/canonical.ts` agree. `pnpm --dir ts exec vitest run` checks it.
+4. If the rule must hold in TypeScript too, add the value to `tests/gen_vectors.py`, or a
+   whole receipt to `tests/receipt_texts.py`. Regenerate the shared vectors with
+   `uv run python tests/gen_vectors.py`, and make the code in `ts/src/` agree.
+   `pnpm --dir ts exec vitest run` checks it.
 5. If you changed what users see (a new error code, a new command), update
    [QUICKSTART.md](../QUICKSTART.md), [OPERATIONS.md](OPERATIONS.md), and add a line
    under `## [Unreleased]` in [CHANGELOG.md](../CHANGELOG.md).

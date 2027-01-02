@@ -31,9 +31,11 @@ interface ReceiptVectors {
   receipts: ReceiptVector[];
 }
 
-interface ReceiptTextVectors {
+interface ReceiptTextVector {
+  name: string;
+  code: string;
   public_key: string;
-  texts: { name: string; code: string; text: string }[];
+  text: string;
 }
 
 function readVectors<T>(name: string): T {
@@ -43,7 +45,7 @@ function readVectors<T>(name: string): T {
 
 const data = readVectors<ReceiptVectors>("receipts.json");
 const receiptVectors = data.receipts;
-const receiptTexts = readVectors<ReceiptTextVectors>("receipt_texts.json");
+const receiptTexts = readVectors<ReceiptTextVector[]>("receipt_texts.json");
 
 const WRONG_KEY =
   "0000000000000000000000000000000000000000000000000000000000000000";
@@ -264,11 +266,12 @@ async function codeFor(text: string, publicKey: string): Promise<string> {
 
 describe("a receipt that arrives as text gets the answer of `avow verify`", () => {
   it("reads every text that the Python suite reads", () => {
-    expect(receiptTexts.texts.length).toBe(34);
+    expect(receiptTexts.length).toBe(51);
   });
 
-  it.each(receiptTexts.texts)("$name: $code", async ({ text, code }) => {
-    expect(await codeFor(text, receiptTexts.public_key)).toBe(code);
+  it.each(receiptTexts)("$name: $code", async (vector) => {
+    const code = await codeFor(vector.text, vector.public_key);
+    expect(code).toBe(vector.code);
   });
 
   it("refuses another schema while reading, before any signature is checked", async () => {

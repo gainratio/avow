@@ -47,6 +47,26 @@ print `avow.input.invalid`. In your own code, let Avow read the text. Use
 `json.loads`, `JSON.parse` or a web framework reads it first, the false copy is already gone and Avow
 can't warn you.
 
+## A weak public key, in TypeScript
+
+**In `@gainratio/avow` `0.5.3` and older, `verifySignature` can say "ok" to a receipt that nobody
+signed, if the public key you trust is a weak one.** There are only a few; 64 zeros is one of them.
+With such a key the check no longer depends on who signed, so anyone can make a receipt that fits.
+The next version refuses these keys.
+
+**You are affected if** your TypeScript code trusts public keys that other people give you. Someone
+could give you a weak one, and then anyone can make receipts in that name.
+
+**You are not affected if** the keys you trust were made with Avow or another common tool, because
+those never make a weak key. Nor if you check receipts with Python, which has always refused them.
+
+**Until the next version is out,** use the `avow verify` command for a receipt whose key you aren't
+sure about.
+
+**From the next version on,** TypeScript refuses a weak key with `avow.signature_invalid`. Both
+languages then also refuse a key or signature that its signer changed on purpose, so that some
+programs accept it and others don't.
+
 ## Report a vulnerability
 
 Use GitHub's private vulnerability reporting for this repository when it is available.

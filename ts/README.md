@@ -52,7 +52,8 @@ missing, unknown or mistyped field. Each raises `InputInvalid` with the code `av
 the same one `avow verify` prints.
 
 On `0.5.3`, which doesn't have `parseReceipt`, use `JSON.parse` and show people `receipt.payload`, the
-copy that was checked, never the text you received.
+copy that was checked, never the text you received. `0.5.3` also accepts a few weak public keys, with
+which anyone can make a receipt that fits. `SECURITY.md` in the repository says who is affected.
 
 ### What a check proves
 

@@ -15,6 +15,15 @@ All notable standalone Avow changes will be recorded here.
   for any other file that isn't valid. Receipts made by older versions still verify.
   [SECURITY.md](SECURITY.md#a-field-that-appears-twice) says who is affected and what to do until
   this is released.
+- **TypeScript refuses a weak public key.** With a few special keys (64 zeros is one), the check no
+  longer depends on who signed, so anyone can make a receipt that fits. `verifySignature` accepted
+  those receipts. Now it refuses them with `avow.signature_invalid`, as Python always has. This
+  affects you only if your TypeScript code trusts such a key, and Avow never makes one.
+  [More](SECURITY.md#a-weak-public-key-in-typescript).
+- **Both languages refuse a key or signature that its signer changed on purpose.** A dishonest
+  signer could make a receipt that TypeScript accepts and Python refuses. Now both refuse it with
+  `avow.signature_invalid`. Checking a receipt takes about twice as long as before, because this
+  looks at the key and the signature more closely.
 
 ### Added
 
