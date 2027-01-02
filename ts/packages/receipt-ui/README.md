@@ -55,9 +55,14 @@ import { ReceiptPanel } from "@gainratio/receipt-ui";
 />;
 ```
 
-If the receipt arrives as text, read it with avow's `parseReceipt(text)`, not `JSON.parse`. If a
-field appears twice, `JSON.parse` drops a copy without telling you, and this component can't know.
-`parseReceipt` isn't on npm yet; it comes with the next version of `@gainratio/avow`.
+Pass only the receipt. From avow `0.7.0` on, any other field in the same object, such as your own
+`id`, gives _Not verified — tampered or invalid signature_, because the signature doesn't cover that
+field. To find out why a receipt is refused, call avow's `verifySignature` yourself. Its error names
+the field.
+
+If the receipt arrives as text, read it with avow's `parseReceipt(text)` (`0.7.0` or newer), not with
+`JSON.parse`. If a field appears twice, `JSON.parse` drops a copy without telling you, and this
+component can't know.
 
 `ReceiptBadge` takes the same `receipt` / `expectedPublicKey` / `verify` props
 and renders just the one-line verdict; `ReceiptPanel` adds the envelope metadata
