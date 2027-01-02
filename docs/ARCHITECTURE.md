@@ -272,7 +272,7 @@ repository and not on npm yet.
 
 **In this repository, for `0.7.0`:** the fixes for the [known problems](../SECURITY.md#known-problems),
 `parseReceipt` in TypeScript, one limit for nested records, and
-[checking a receipt before it goes into a ledger](OPERATIONS.md#append-transaction). The
+[a ledger that a bad receipt or a full disk can't break](OPERATIONS.md#append-transaction). The
 [changelog](../CHANGELOG.md) has the whole list.
 
 **Not shipped:** KMS or HSM support for signing keys. Replay protection stays with the

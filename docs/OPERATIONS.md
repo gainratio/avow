@@ -6,10 +6,10 @@ most:
 
 - Keep the private key private.
 - Give people your public key some other way than inside the receipt.
-- Keep a copy of the ledger's latest head somewhere the ledger's writer can't change. If
-  `avow ledger append` prints `avow.ledger_recovery_required`, or `avow ledger verify` prints
-  `avow.ledger_integrity`, stop adding to the ledger and follow [ledger recovery](#ledger-recovery)
-  first.
+- Keep a copy of the ledger's latest head somewhere the ledger's writer can't change. If a ledger
+  command prints `avow.ledger_recovery_required`, `avow.ledger_integrity` or
+  `avow.ledger_entry_malformed`, stop adding to the ledger and follow
+  [ledger recovery](#ledger-recovery) first.
 
 ## Runtime and network boundary
 
@@ -43,8 +43,9 @@ host—and supply that pin during verification.
 ## Append transaction
 
 `avow ledger append` adds one receipt at a time. It takes a lock, so that two appends can't mix,
-and compares the last line of the ledger with the head file. Then it adds the new entry, flushes it
-to the disk, and puts the new head in place.
+and compares the last line of the ledger with the head file. Then it writes the new head to a
+temporary file, adds the entry to the ledger, and renames the temporary file to the head file. It
+flushes each of them to the disk.
 
 From `0.7.0` on, it checks the receipt before it writes anything. It refuses:
 
@@ -56,6 +57,11 @@ From `0.7.0` on, it checks the receipt before it writes anything. It refuses:
 `0.6.0` and older write such a receipt down, and after that `avow ledger verify` fails for good,
 because nothing takes an entry out of a ledger. If that happened to you, keep the old ledger, start a
 new one, and append the receipts that still check out.
+
+From `0.7.0` on, an append that can't write everything takes its entry out of the ledger again. On a
+full disk, for example, it prints `avow.file.error`, and both files are as they were. Make room and
+append the receipt again. `0.6.0` and older leave the entry, or a part of it, in the ledger, and then
+no append works any more. [Ledger recovery](#ledger-recovery) gets you out of that.
 
 Two things `append` can't tell you. It doesn't know which key you trust, so the first receipt in a
 ledger may come from any key. And it reads only the last line. If someone changes an older line,
@@ -69,25 +75,45 @@ at the head.
 
 ## Ledger recovery
 
-The ledger append is durable before its convenience head is installed. A crash or
-head-write failure in between therefore leaves a real new ledger entry and the prior
-head. That append and every later one stop with `avow.ledger_recovery_required` and exit `3` while
-those two files disagree, and `avow ledger verify` prints `avow.ledger_integrity` and exits with
-`2`. Avow never absorbs the tail into a later append automatically.
+A crash in the middle of an append can leave a ledger that no longer fits its head file. In `0.6.0`
+and older, a full disk can too. The two commands tell you what happened:
 
-Recovery is an operator decision, not a retry loop:
+| `avow ledger append` | `avow ledger verify` | What happened |
+| --- | --- | --- |
+| prints `avow.ledger_recovery_required`, exit `3` | prints `avow.ledger_integrity`, exit `2` | The last entry is whole, but the head file doesn't count it. |
+| prints `avow.ledger_entry_malformed`, exit `2` | prints the same | Only a part of the last entry is there. |
+| works | fails | This was no crash. An older line was changed, or [a bad receipt was written down](#append-transaction). |
 
-1. stop every writer and preserve the ledger, old head, receipt, and operational logs;
-2. compare the old out-of-band head with the preserved ledger prefix;
-3. independently establish whether the durable tail is the intended receipt;
-4. verify the tail's signer, payload, sequence, predecessor, and resulting head; and
-5. only then install that resulting head with the Python `save_head` API and replace
-   the out-of-band pin.
+Avow doesn't repair this for you, because it can't know whether you wanted that last entry. If you
+still have its receipt, the simplest way is to take the entry out and append the receipt again:
 
-There is intentionally no CLI command that blesses an unpinned tail. `current_head()`
-reports what the file claims, not trusted evidence; never feed it directly to
-`save_head()` without the investigation above. If intent cannot be established, keep
-the system stopped and restore through your separately audited recovery process.
+1. Stop everything that appends to this ledger. If the disk is full, make room.
+2. Look up `count` in the head file. That many entries were finished. If you also keep the head
+   somewhere else, make sure that one doesn't count more. If there is no head file yet, no entry was
+   finished: start again with an empty ledger.
+3. Keep only that many lines, and check what is left. Here the count is 12:
+
+```bash
+cp ledger.jsonl damaged.jsonl
+head -n 12 damaged.jsonl > ledger.jsonl
+avow ledger verify --ledger ledger.jsonl --head ledger.head --public-key signing.key.pub
+```
+
+4. If this prints `avow.ledger.verify.ok`, append the receipt again. If it prints anything else, one
+   of these lines was changed, and only a backup helps.
+
+If you don't have the receipt any more, you can keep a last entry that is whole. Check it yourself
+first:
+
+1. Stop everything that appends to this ledger, and keep copies of both files and of your logs.
+2. Make sure that the lines before the last one are fine, with steps 2 and 3 above on a copy.
+3. Find out whether the last entry is really the one you meant to add, and whether your key signed it.
+4. Only then save the new head with `save_head` in Python. `avow ledger verify` must now print
+   `avow.ledger.verify.ok`. Then replace the copy of the head that you keep somewhere else.
+
+On purpose, no command does this for you. `current_head()` says what the file claims, and that is no
+proof. So never pass it to `save_head()` before you have checked the entry. If you can't find out what
+happened, leave the ledger as it is and go back to a backup.
 
 ## Stable command boundary
 
@@ -105,8 +131,9 @@ Expected failures write one stable code to standard error. They do not echo argu
 payloads, key bytes, exception messages, tracebacks, or usage text. Parser, validation,
 key, file, receipt-schema, canonicalization, signer, signature, payload-hash, ledger
 configuration, lock, size, read, parse, integrity, and head-read failures exit `2`.
-Recovery-required state exits `3`; a failed head installation is deliberately
-translated to that same recovery code because the ledger entry may already be durable.
+If the ledger and its head file disagree, `avow ledger append` exits with `3`. It does the same if it
+put the new head in place and then couldn't flush that to the disk. In `0.6.0` and older, any other
+failure to write the head file also exits with `3`, because the entry is already in the ledger by then.
 
 A file in which a field appears twice gets the code for any damage to that kind of file:
 

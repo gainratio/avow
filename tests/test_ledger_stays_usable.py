@@ -5,13 +5,19 @@ Nothing takes an entry out of a ledger. So one bad receipt, or half a line, used
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import os
+import resource
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from itertools import chain, repeat
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 from typer.testing import CliRunner
 
-from avow import generate_signing_key, sign_payload
+from avow import SignedReceipt, append, generate_signing_key, sign_payload
+from avow.canonical import JsonValue
 from avow.cli import app
 
 _RUNNER = CliRunner()
@@ -121,4 +127,105 @@ def test_should_refuse_a_record_that_is_too_deep_for_a_ledger_line(recorded: Pat
     # Then append refuses what nobody could read back, and the ledger is as good as it was
     assert answer == (2, "avow.ledger_limit_exceeded")
     assert _contents(recorded) == before
+    _assert_usable()
+
+
+@contextmanager
+def _room_in_a_file(size: int) -> Iterator[None]:
+    """Let the kernel cut a write off at ``size`` bytes and refuse the rest, like a full disk."""
+    soft, hard = resource.getrlimit(resource.RLIMIT_FSIZE)
+    resource.setrlimit(resource.RLIMIT_FSIZE, (size, hard))
+    try:
+        yield
+    finally:
+        resource.setrlimit(resource.RLIMIT_FSIZE, (soft, hard))
+
+
+def test_should_leave_no_half_line_when_the_disk_is_full(recorded: Path) -> None:
+    # Given room for only half of the next line
+    before = _contents(recorded)
+    room = len(before["ledger.jsonl"]) * 3 // 2
+    # When the receipt is appended
+    with _room_in_a_file(room):
+        answer = _append()
+    # Then the command fails, and the ledger is as good as it was
+    assert answer == (2, "avow.file.error")
+    assert _contents(recorded) == before
+    _assert_usable()
+
+
+def _append_in_python() -> None:
+    receipt = SignedReceipt[JsonValue].model_validate_json(_RECEIPT.read_bytes())
+    append(receipt, path=Path("ledger.jsonl"))
+
+
+def test_should_leave_no_half_line_when_python_code_appends_on_a_full_disk(recorded: Path) -> None:
+    # Given room for only half of the next line
+    before = _contents(recorded)
+    room = len(before["ledger.jsonl"]) * 3 // 2
+    # When Python code appends the receipt, without a head file
+    with _room_in_a_file(room), pytest.raises(OSError, match="too large"):
+        _append_in_python()
+    # Then the ledger is as good as it was
+    assert _contents(recorded) == before
+    _assert_usable()
+
+
+def test_should_leave_no_entry_when_ctrl_c_stops_python_code_that_appends(
+    recorded: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Given someone who presses Ctrl-C while the entry is being flushed to the disk
+    before = _contents(recorded)
+    flush = Mock(side_effect=chain([KeyboardInterrupt], repeat(None)))
+    # When Python code appends the receipt, without a head file
+    with monkeypatch.context() as patch, pytest.raises(KeyboardInterrupt):
+        patch.setattr(os, "fsync", flush)
+        _append_in_python()
+    # Then the ledger is as good as it was
+    assert _contents(recorded) == before
+    _assert_usable()
+
+
+def test_should_not_add_an_entry_whose_head_cannot_be_written(recorded: Path) -> None:
+    # Given a new ledger, and a head file in a folder that doesn't exist yet
+    # When the first receipt is appended
+    answer = _append("new.jsonl", "missing/new.head")
+    # Then the command fails before the ledger grows, and it works once the folder is there
+    assert answer == (2, "avow.file.error")
+    assert Path("new.jsonl").read_bytes() == b""
+    Path("missing").mkdir()
+    assert _append("new.jsonl", "missing/new.head") == (0, "avow.ledger.append.ok")
+
+
+@pytest.mark.parametrize("earlier", [0, 1, 2], ids=["new head", "entry", "folder"])
+def test_should_change_nothing_when_ctrl_c_comes_before_the_new_head_is_in_place(
+    recorded: Path, monkeypatch: pytest.MonkeyPatch, earlier: int
+) -> None:
+    # Given someone who presses Ctrl-C while one of the three is being flushed to the disk
+    before = _contents(recorded)
+    flush = Mock(side_effect=chain(repeat(None, earlier), [KeyboardInterrupt], repeat(None)))
+    # When the receipt is appended
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "fsync", flush)
+        _append()
+    # Then every file is as it was, and no temporary one is left
+    assert _contents(recorded) == before
+    _assert_usable()
+
+
+def test_should_keep_the_entry_when_ctrl_c_comes_right_after_the_new_head(
+    recorded: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Given someone who presses Ctrl-C while the new head is being renamed into place
+    rename = os.replace
+
+    def rename_and_interrupt(staged: Path, head: Path) -> None:
+        rename(staged, head)
+        raise KeyboardInterrupt
+
+    # When the receipt is appended
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "replace", rename_and_interrupt)
+        _append()
+    # Then the entry that the new head counts is still there
     _assert_usable()

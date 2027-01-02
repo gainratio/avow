@@ -889,37 +889,49 @@ def test_should_round_trip_a_pinned_head_through_a_file(tmp_path: Path) -> None:
     assert len(_verify(path, read_head(pin))) == 2
 
 
-def test_should_keep_old_pin_and_fail_closed_when_atomic_head_replace_fails(
+def test_should_change_neither_file_when_the_new_pin_cannot_be_renamed_into_place(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Given a valid one-entry ledger and pin, and a filesystem that refuses replacement
-    ledger = tmp_path / "ledger.jsonl"
-    pin = tmp_path / "ledger.head"
-    first = append_and_save_head(_receipt(0.1), path=ledger, head_path=pin)
+    # Given a valid one-entry ledger and pin, and a filesystem that refuses replacement,
+    # as a full APFS disk does
+    ledger, pin = tmp_path / "ledger.jsonl", tmp_path / "ledger.head"
+    append_and_save_head(_receipt(0.1), path=ledger, head_path=pin)
+    before = ledger.read_bytes(), pin.read_bytes()
 
     def refuse_replace(source: Path, target: Path) -> None:
         raise OSError("staged replacement failure")
 
     monkeypatch.setattr(os, "replace", refuse_replace)
-    # When the next durable append cannot atomically replace the convenience pin
-    with pytest.raises(LedgerHeadWriteFailed, match="ledger head"):
+    # When the next append cannot put its pin in place
+    with pytest.raises(OSError, match="staged replacement failure"):
         append_and_save_head(_receipt(0.2), path=ledger, head_path=pin)
-    # Then the old pin remains complete, temporary files are cleaned, and verification
-    # fails closed against it instead of blessing a truncated version of the history
-    assert read_head(pin) == first
-    assert sorted(path.name for path in tmp_path.iterdir()) == [
-        "ledger.head",
-        "ledger.jsonl",
-    ]
-    with pytest.raises(LedgerIntegrityError):
-        _verify(ledger, read_head(pin))
-    # Once the simulated fault clears, a later append still cannot absorb the unknown
-    # durable entry into a fresh convenience pin.
-    monkeypatch.undo()
-    before = ledger.read_bytes(), pin.read_bytes()
-    with pytest.raises(LedgerRecoveryRequired):
-        append_and_save_head(_receipt(0.3), path=ledger, head_path=pin)
+    # Then the entry is gone again, the old pin still fits, and no temporary file is left.
+    # This inverts a test that wanted the entry to stay, which stopped every later append.
     assert (ledger.read_bytes(), pin.read_bytes()) == before
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["ledger.head", "ledger.jsonl"]
+    # And once the fault clears, the same append works
+    monkeypatch.undo()
+    head = append_and_save_head(_receipt(0.2), path=ledger, head_path=pin)
+    assert _verify(ledger, head)[1].payload.value == 0.2
+
+
+def test_should_keep_an_entry_that_its_renamed_pin_already_names(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Given a pin in a folder of its own, which the filesystem refuses to flush
+    ledger, pin = tmp_path / "ledger.jsonl", tmp_path / "pins" / "ledger.head"
+    pin.parent.mkdir()
+
+    def refuse_to_flush_pins(folder: Path) -> None:
+        if folder == pin.parent:
+            raise OSError("folder flush failure")
+
+    monkeypatch.setattr(ledger_module, "sync_directory", refuse_to_flush_pins)
+    # When an append has renamed its pin into place but cannot make that durable
+    with pytest.raises(LedgerHeadWriteFailed):
+        append_and_save_head(_receipt(0.1), path=ledger, head_path=pin)
+    # Then the operator is told, and the entry stays, so that the two files still agree
+    assert len(_verify(ledger, read_head(pin))) == 1
 
 
 def test_should_refuse_to_absorb_an_unacknowledged_append_into_a_later_pin(
